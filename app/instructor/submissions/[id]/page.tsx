@@ -1,0 +1,273 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/contexts/auth-context";
+import {
+  Loader2,
+  ArrowLeft,
+  User,
+  Book,
+  FileText,
+  Link as LinkIcon,
+  Check,
+  X,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
+import Link from "next/link";
+import { useRouter, useParams } from "next/navigation";
+
+// Define the structure of the submission data we expect
+interface Submission {
+  id: string;
+  submitted_at: string;
+  file_url: string;
+  status: "pending" | "approved" | "rejected";
+  courses: {
+    title: string;
+  };
+  lessons: {
+    title: string;
+  };
+  profiles: {
+    full_name: string;
+    email: string;
+  };
+}
+
+export default function SubmissionReviewPage() {
+  const params = useParams();
+  const id = params.id as string;
+  const { user } = useAuth();
+  const router = useRouter();
+  const { toast } = useToast();
+  const [submission, setSubmission] = useState<Submission | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [isUpdating, setIsUpdating] = useState(false);
+
+  useEffect(() => {
+    // Redirect if user is not an instructor
+    if (user && user.user_metadata?.role !== "instructor") {
+      router.push("/dashboard"); // Or to a generic "access denied" page
+    }
+  }, [user, router]);
+
+  useEffect(() => {
+    const fetchSubmission = async () => {
+      if (!id) return;
+
+      const controller = new AbortController();
+      setLoading(true);
+      try {
+        const { data, error } = await supabase
+          .from("submissions")
+          .select(
+            `
+            id,
+            submitted_at,
+            file_url,
+            status,
+            courses ( title ),
+            lessons ( title ),
+            profiles ( full_name, email )
+          `
+          )
+          .eq("id", id)
+          .abortSignal(controller.signal)
+          .single();
+
+        if (error) {
+          if (error.name !== "AbortError") {
+            throw error;
+          }
+        }
+
+        setSubmission(data as Submission);
+      } catch (error: any) {
+        if (error.name !== "AbortError") {
+          console.error("Error fetching submission:", error);
+          toast({
+            variant: "destructive",
+            title: "Error",
+            description: error.message || "Could not fetch submission details.",
+          });
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchSubmission();
+  }, [id, toast]);
+
+  const handleUpdateStatus = async (newStatus: "approved" | "rejected") => {
+    setIsUpdating(true);
+    try {
+      const { data: updatedSubmission, error } = await supabase
+        .from("submissions")
+        .update({ status: newStatus })
+        .eq("id", id)
+        .select() // Select the updated row
+        .single(); // We expect only one row back
+
+      if (error) throw error;
+
+      // Update local state with the confirmed data from the database
+      setSubmission(updatedSubmission as Submission);
+
+      toast({
+        title: "Status Updated",
+        description: `Submission has been marked as ${newStatus}.`,
+      });
+    } catch (error) {
+      console.error("Error updating status:", error);
+      toast({
+        variant: "destructive",
+        title: "Update Failed",
+        description: "Could not update the submission status.",
+      });
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!submission) {
+    return (
+      <div className="flex h-screen items-center justify-center text-center">
+        <div>
+          <h2 className="text-2xl font-bold">Submission Not Found</h2>
+          <p className="text-muted-foreground">
+            The requested submission could not be found.
+          </p>
+          <Button asChild className="mt-4">
+            <Link href="/instructor/dashboard">Back to Dashboard</Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto max-w-4xl py-8">
+      <div className="mb-6">
+        <Button variant="ghost" asChild>
+          <Link href="/instructor/dashboard">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to Submissions
+          </Link>
+        </Button>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <div className="flex justify-between items-start">
+            <div>
+              <CardTitle className="text-2xl">Assignment Review</CardTitle>
+              <CardDescription>
+                Submitted on{" "}
+                {new Date(submission.submitted_at).toLocaleDateString()}
+              </CardDescription>
+            </div>
+            <Badge
+              variant={
+                submission.status === "approved"
+                  ? "default"
+                  : submission.status === "rejected"
+                  ? "destructive"
+                  : "secondary"
+              }
+              className="capitalize"
+            >
+              {submission.status}
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-1">
+              <h3 className="font-semibold flex items-center text-muted-foreground">
+                <User className="w-4 h-4 mr-2" /> Student
+              </h3>
+              <p>
+                {submission.profiles?.full_name || "N/A"} (
+                {submission.profiles?.email || "N/A"})
+              </p>
+            </div>
+            <div className="space-y-1">
+              <h3 className="font-semibold flex items-center text-muted-foreground">
+                <Book className="w-4 h-4 mr-2" /> Course
+              </h3>
+              <p>{submission.courses?.title || "N/A"}</p>
+            </div>
+            <div className="space-y-1">
+              <h3 className="font-semibold flex items-center text-muted-foreground">
+                <FileText className="w-4 h-4 mr-2" /> Lesson
+              </h3>
+              <p>{submission.lessons?.title || "N/A"}</p>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <h3 className="font-semibold flex items-center text-muted-foreground">
+              <LinkIcon className="w-4 h-4 mr-2" /> Submitted Link
+            </h3>
+            <a
+              href={submission.file_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary hover:underline break-all"
+            >
+              {submission.file_url}
+            </a>
+          </div>
+
+          <div className="border-t pt-6 flex justify-end gap-3">
+            <Button
+              variant="destructive"
+              onClick={() => handleUpdateStatus("rejected")}
+              disabled={isUpdating || submission.status === "rejected"}
+            >
+              {isUpdating ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <X className="mr-2 h-4 w-4" />
+              )}
+              Request Changes
+            </Button>
+            <Button
+              onClick={() => handleUpdateStatus("approved")}
+              disabled={isUpdating || submission.status === "approved"}
+              className="bg-green-600 hover:bg-green-700"
+            >
+              {isUpdating ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Check className="mr-2 h-4 w-4" />
+              )}
+              Approve Submission
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
