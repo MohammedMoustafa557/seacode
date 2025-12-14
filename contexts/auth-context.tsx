@@ -4,7 +4,7 @@ import React, { createContext, useContext, useEffect, useState, type ReactNode }
 import { useRouter } from "next/navigation"
 import { supabase } from "@/lib/supabase"
 
-// --- 1. نفس الـ Types الأصلية بتاعتك بالظبط ---
+// --- 1. Types (محدثة لتتوافق مع AppShell) ---
 export type UserRole = "student" | "instructor" | "parent" | "admin"
 
 export interface User {
@@ -16,7 +16,7 @@ export interface User {
   bio?: string
   
   // Student specific
-  level?: string  // رجعتها string زي ما كانت في كودك الأصلي
+  level?: string
   xp?: number
   streak?: number
   
@@ -27,6 +27,9 @@ export interface User {
   
   // Parent specific
   linkedStudentIds?: string[]
+
+  // 🔥 إضافة مهمة: عشان AppShell بيقرأ منها أحياناً
+  user_metadata?: any 
 }
 
 interface AuthContextType {
@@ -34,7 +37,7 @@ interface AuthContextType {
   isLoading: boolean
   login: (email: string, password: string, role?: UserRole) => Promise<void>
   register: (email: string, password: string, name: string, role: UserRole) => Promise<void>
-  logout: () => void
+  signOut: () => Promise<void> // ✅ غيرنا الاسم من logout لـ signOut
   updateUser: (updates: Partial<User>) => Promise<void>
   isAuthenticated: boolean
 }
@@ -47,42 +50,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true)
   const router = useRouter()
 
-  // دالة مساعدة: تحويل بيانات Supabase (snake_case) إلى بيانات التطبيق (camelCase)
-  const mapDbUserToContextUser = (dbUser: any, email: string): User => {
+  // دالة مساعدة: تحويل بيانات Supabase
+  const mapDbUserToContextUser = (dbUser: any, sessionUser?: any): User => {
     
-    // منطق بسيط عشان نحول الـ XP لمستوى (String) زي تصميمك
+    // منطق تحويل المستوى
     let calculatedLevel = "Beginner";
-    if (dbUser.xp > 1000) calculatedLevel = "Advanced";
-    else if (dbUser.xp > 500) calculatedLevel = "Intermediate";
+    if ((dbUser.xp || 0) > 1000) calculatedLevel = "Advanced";
+    else if ((dbUser.xp || 0) > 500) calculatedLevel = "Intermediate";
 
     return {
       id: dbUser.id,
-      name: dbUser.full_name || dbUser.name || "User",
-      email: email,
-      role: dbUser.role || "student", // لو مفيش دور، بنعتبره طالب عشان الأيقونات تظهر
-      avatar: dbUser.avatar_url, 
+      name: dbUser.full_name || dbUser.name || sessionUser?.user_metadata?.full_name || "User",
+      email: sessionUser?.email || "", // نفضل ناخد الإيميل من السيشن
+      role: dbUser.role || "student",
+      avatar: dbUser.avatar_url || sessionUser?.user_metadata?.avatar_url, 
       bio: dbUser.bio,
       
-      // ✅ هنا السر: بنربط أعمدة الداتابيز بمتغيراتك الأصلية
       xp: dbUser.xp || 0,
-      streak: dbUser.current_streak || 0, // ربطنا current_streak بـ streak
-      level: calculatedLevel, // رجعنا الليفل كنص عشان ميبوظش التصميم
+      streak: dbUser.current_streak || 0,
+      level: calculatedLevel,
       
-      // Instructor fields
       specialty: dbUser.specialty,
+      
+      // ✅ تمرير الميتاداتا للأمان
+      user_metadata: sessionUser?.user_metadata || {}
     }
   }
 
-  // دالة لجلب البروفايل من جدول profiles
-// دالة لجلب البروفايل
-  const fetchUserProfile = async (userId: string, email: string) => {
+  // دالة لجلب البروفايل
+  const fetchUserProfile = async (sessionUser: any) => {
     try {
-      
-      // 🔥 الإضافة الجديدة: تسجيل الحضور اليومي
-      // بنادي الدالة دي في الخلفية عشان تحدث الـ Streak
-      await supabase.rpc('handle_daily_login', { user_id: userId })
+      const userId = sessionUser.id;
 
-      // بعدها بنجيب البيانات المحدثة
+      // 🔥 حماية: محاولة تسجيل الحضور (بدون ما توقف التطبيق لو فشلت)
+      try {
+        await supabase.rpc('handle_daily_login', { user_id: userId })
+      } catch (e) {
+        console.warn("Daily login RPC failed (ignore if function missing):", e)
+      }
+
+      // جلب البيانات
       const { data, error } = await supabase
         .from("profiles")
         .select("*")
@@ -95,7 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       if (data) {
-        const mappedUser = mapDbUserToContextUser(data, email)
+        const mappedUser = mapDbUserToContextUser(data, sessionUser)
         setUser(mappedUser)
         return mappedUser
       }
@@ -105,23 +112,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return null
   }
 
-  // --- 3. إدارة الجلسة (Session Management) ---
+  // --- 3. إدارة الجلسة ---
   useEffect(() => {
     const initAuth = async () => {
-      const { data: { session } } = await supabase.auth.getSession()
-      
-      if (session?.user) {
-        await fetchUserProfile(session.user.id, session.user.email!)
+      try {
+        const { data: { session } } = await supabase.auth.getSession()
+        if (session?.user) {
+          await fetchUserProfile(session.user)
+        }
+      } catch (error) {
+        console.error("Auth init error:", error)
+      } finally {
+        setIsLoading(false)
       }
-      setIsLoading(false)
     }
 
     initAuth()
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (session?.user) {
+        // تحديث البيانات فقط لو المستخدم اتغير أو لسه مش موجود
         if (!user || user.id !== session.user.id) {
-          await fetchUserProfile(session.user.id, session.user.email!)
+          await fetchUserProfile(session.user)
         }
       } else if (event === "SIGNED_OUT") {
         setUser(null)
@@ -134,9 +146,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       subscription.unsubscribe()
     }
-  }, [])
+  }, []) // user dependencies removed to prevent loops
 
-  // --- 4. الوظائف (Functions) ---
+  // --- 4. الوظائف ---
 
   const login = async (email: string, password: string, role?: UserRole) => {
     setIsLoading(true)
@@ -149,9 +161,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (error) throw error
 
       if (data.user) {
-        const userProfile = await fetchUserProfile(data.user.id, data.user.email!)
+        const userProfile = await fetchUserProfile(data.user)
         const actualRole = userProfile?.role || role || "student"
 
+        // التوجيه الذكي
         switch (actualRole) {
           case "admin": router.push("/admin/dashboard"); break;
           case "instructor": router.push("/instructor/dashboard"); break;
@@ -186,7 +199,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (error) throw error
 
       if (data.session) {
-        await fetchUserProfile(data.session.user.id, email)
+        await fetchUserProfile(data.session.user)
         
         switch (role) {
             case "admin": router.push("/admin/dashboard"); break;
@@ -204,7 +217,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  const logout = async () => {
+  // ✅ غيرنا الاسم هنا لـ signOut عشان يتوافق مع الواجهة
+  const signOut = async () => {
     try {
       await supabase.auth.signOut()
       setUser(null)
@@ -224,7 +238,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (updates.bio) dbUpdates.bio = updates.bio
       if (updates.avatar) dbUpdates.avatar_url = updates.avatar
       
-      // تحديثات الـ Gamification
       if (updates.xp !== undefined) dbUpdates.xp = updates.xp
       if (updates.streak !== undefined) dbUpdates.current_streak = updates.streak
 
@@ -250,7 +263,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isLoading,
         login,
         register,
-        logout,
+        signOut, // ✅ التصدير بالاسم الجديد
         updateUser,
         isAuthenticated: !!user,
       }}

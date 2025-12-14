@@ -28,13 +28,9 @@ import { useAuth, type UserRole } from "@/contexts/auth-context";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
-// تعريف البيانات المتوقعة من الـ AppShell
-interface SidebarProps {
-  user?: {
-    full_name: string | null;
-    avatar_url: string | null;
-    email: string | null;
-  };
+// ✅ تحديث الـ Props عشان تقبل onClose (للموبايل) و className
+interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
+  onClose?: () => void;
 }
 
 // تعريف عناصر القائمة لكل دور
@@ -95,24 +91,24 @@ const levelInfo: Record<UserRole, { label: string; value: string } | null> = {
   admin: { label: "Access Level", value: "Full Access" },
 };
 
-export function Sidebar({ user }: SidebarProps) {
+export function Sidebar({ className, onClose }: SidebarProps) {
   const pathname = usePathname();
-  const { user: authUser, logout } = useAuth();
+  // ✅ استخدام signOut بدلاً من logout والاعتماد على الكونتكست مباشرة
+  const { user, signOut } = useAuth();
 
   // 1. تحديد الدور (مع قيمة افتراضية)
-  const role = (authUser?.role as UserRole) || "student";
+  const role = (user?.role as UserRole) || "student";
 
-  // 2. اختيار القائمة بأمان (هنا كان سبب الخطأ سابقاً)
-  // نستخدم (||) للتأكد أنه حتى لو الدور غير معروف، نعود لقائمة الطالب
+  // 2. اختيار القائمة بأمان
   const navItems = navItemsByRole[role] || navItemsByRole["student"];
 
-  // 3. دمج بيانات العرض
-  const displayName = user?.full_name || authUser?.name || "User";
-  const displayEmail = user?.email || authUser?.email || "";
-  const displayAvatar = user?.avatar_url || authUser?.avatar || "";
+  // 3. بيانات العرض من الكونتكست مباشرة
+  const displayName = user?.name || "User";
+  const displayEmail = user?.email || "";
+  const displayAvatar = user?.avatar || "";
 
   return (
-    <aside className="fixed left-0 top-0 z-40 h-screen w-64 border-r border-sidebar-border bg-sidebar hidden lg:block">
+    <aside className={cn("flex flex-col h-full bg-sidebar border-r border-sidebar-border", className)}>
       <div className="flex h-full flex-col">
         {/* Header */}
         <div className="flex h-16 items-center gap-2 border-b border-sidebar-border px-6">
@@ -144,6 +140,7 @@ export function Sidebar({ user }: SidebarProps) {
                     : "text-sidebar-foreground/70"
                 )}
                 asChild
+                onClick={onClose} // ✅ إغلاق القائمة عند الضغط (مهم للموبايل)
               >
                 <Link href={item.href}>
                   <item.icon className="h-5 w-5" />
@@ -178,8 +175,9 @@ export function Sidebar({ user }: SidebarProps) {
             </div>
           </div>
 
-          {/* Level Info (يظهر لغير الطلاب) */}
-          {levelInfo[role] && role !== 'student' && ( 
+          {/* Level Info */}
+          {/* ✅ عدلنا الشرط عشان يعرض المعلومات لو موجودة في levelInfo بغض النظر عن الدور */}
+          {levelInfo[role] && ( 
             <div className="px-1 py-2">
               <p className="text-xs text-sidebar-foreground/70">
                 {levelInfo[role]!.label}: <span className="font-semibold text-sidebar-primary">{levelInfo[role]!.value}</span>
@@ -190,7 +188,7 @@ export function Sidebar({ user }: SidebarProps) {
           <Button
             variant="ghost"
             className="w-full justify-start text-red-500 hover:text-red-600 hover:bg-red-50"
-            onClick={logout}
+            onClick={() => signOut()} // ✅ استدعاء signOut
           >
             <LogOut className="mr-2 h-4 w-4" />
             Sign Out
