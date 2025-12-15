@@ -23,10 +23,7 @@ export function RecentSubmissions({ instructorId }: { instructorId: string }) {
           .from('submissions')
           .select(`
               id, title, status, submitted_at, grade,
-              
-              /* ✅ التعديل هنا: ضفنا اسم العلاقة !submissions_user_id_fkey */
               user:profiles!submissions_user_id_fkey(full_name, avatar_url),
-              
               course:courses(title)
           `)
           .order('submitted_at', { ascending: false })
