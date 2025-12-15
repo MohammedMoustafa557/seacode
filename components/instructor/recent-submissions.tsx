@@ -23,13 +23,17 @@ export function RecentSubmissions({ instructorId }: { instructorId: string }) {
           .from('submissions')
           .select(`
               id, title, status, submitted_at, grade,
-              user:users(name, avatar_url),
+              user:profiles(full_name, avatar_url),
               course:courses(title)
           `)
+          // لو عايز تجيب بس التسليمات الخاصة بكورسات هذا المدرب (اختياري بس أفضل)
+          // .eq('course.instructor_id', instructorId) 
           .order('submitted_at', { ascending: false })
           .limit(5)
         
         if (data) setSubmissions(data)
+        if (error) console.error("Error query:", error)
+          
       } catch (error) {
         console.error("Error loading submissions:", error)
       } finally {
@@ -40,12 +44,12 @@ export function RecentSubmissions({ instructorId }: { instructorId: string }) {
   }, [instructorId])
 
   const getInitials = (name: string) => {
-    return name
-      ?.split(" ")
+    return (name || "Student")
+      .split(" ")
       .map((n) => n[0])
       .join("")
       .toUpperCase()
-      .slice(0, 2) || "??"
+      .slice(0, 2)
   }
 
   const formatDate = (dateStr: string) => {
@@ -98,12 +102,16 @@ export function RecentSubmissions({ instructorId }: { instructorId: string }) {
           <div className="space-y-3">
             {submissions.map((submission) => (
               <div key={submission.id} className="flex items-center gap-3 p-3 rounded-lg bg-muted/30">
-                <Avatar className="h-9 w-9">
+                <Avatar className="h-9 w-9 border border-border">
                   <AvatarImage src={submission.user?.avatar_url} />
-                  <AvatarFallback>{getInitials(submission.user?.name || "Student")}</AvatarFallback>
+                  {/* ✅ هنا عدلنا الاسم ليقرأ من full_name */}
+                  <AvatarFallback>{getInitials(submission.user?.full_name)}</AvatarFallback>
                 </Avatar>
                 <div className="flex-1 min-w-0">
-                  <p className="font-medium text-foreground text-sm truncate">{submission.user?.name}</p>
+                  {/* ✅ وهنا كمان */}
+                  <p className="font-medium text-foreground text-sm truncate">
+                    {submission.user?.full_name || "Unknown Student"}
+                  </p>
                   <p className="text-xs text-muted-foreground truncate">{submission.title}</p>
                   <p className="text-xs text-muted-foreground">
                     {submission.course?.title} • {formatDate(submission.submitted_at)}
