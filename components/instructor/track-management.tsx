@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/contexts/auth-context"; // ✅ استيراد Auth
 import Link from "next/link";
 import {
   Card,
@@ -25,12 +26,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Loader2, PlusCircle, ArrowRight } from "lucide-react";
+import { Loader2, PlusCircle, ArrowRight, Trash2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useToast } from "@/hooks/use-toast"; // ✅ استيراد Toast
 
-// Schema for form validation
 const trackSchema = z.object({
   title: z.string().min(3, "Title must be at least 3 characters"),
   description: z.string().optional(),
@@ -46,17 +47,22 @@ interface Track {
 }
 
 export function TrackManagement() {
+  const { user } = useAuth(); // ✅ استخدام اليوزر
+  const { toast } = useToast();
   const [tracks, setTracks] = useState<Track[]>([]);
   const [loading, setLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
   const fetchTracks = async () => {
+    if (!user) return;
     setLoading(true);
+    
+    // بننادي الدالة اللي عملناها في الـ SQL
     const { data, error } = await supabase.rpc("get_tracks_with_course_count");
 
     if (error) {
       console.error("Error fetching tracks:", error);
-      setTracks([]);
+      toast({ variant: "destructive", title: "Error", description: "Failed to load tracks" });
     } else {
       setTracks(data || []);
     }
@@ -65,7 +71,7 @@ export function TrackManagement() {
 
   useEffect(() => {
     fetchTracks();
-  }, []);
+  }, [user]);
 
   const {
     register,
@@ -77,21 +83,32 @@ export function TrackManagement() {
   });
 
   const onSubmit = async (formData: TrackFormData) => {
+    if (!user) return;
+
     const { error } = await supabase.from("tracks").insert([
       {
         title: formData.title,
         description: formData.description,
+        instructor_id: user.id, // ✅ إضافة ID المدرس (مهم جداً)
       },
     ]);
 
     if (error) {
       console.error("Failed to create track:", error);
-      // You can add a toast notification here for the error
+      toast({ variant: "destructive", title: "Error", description: error.message });
     } else {
       setIsDialogOpen(false);
       reset();
-      await fetchTracks(); // Refresh the list
+      toast({ title: "Success", description: "Track created successfully" });
+      await fetchTracks(); 
     }
+  };
+
+  // دالة لحذف المسار (إضافية من عندي عشان تكمل)
+  const handleDelete = async (id: string) => {
+    if(!confirm("Are you sure?")) return;
+    const { error } = await supabase.from("tracks").delete().eq("id", id);
+    if (!error) fetchTracks();
   };
 
   if (loading) {
@@ -116,7 +133,7 @@ export function TrackManagement() {
             <DialogHeader>
               <DialogTitle>Create a New Learning Track</DialogTitle>
               <DialogDescription>
-                Fill in the details below to create a new learning path for your students.
+                Fill in the details below to create a new learning path.
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-4">
@@ -161,10 +178,21 @@ export function TrackManagement() {
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {tracks.map((track) => (
-          <Card key={track.id} className="flex flex-col">
+          <Card key={track.id} className="flex flex-col relative group">
             <CardHeader>
-              <CardTitle>{track.title}</CardTitle>
-              <CardDescription className="h-10 overflow-hidden text-ellipsis">
+              <div className="flex justify-between items-start">
+                  <CardTitle>{track.title}</CardTitle>
+                  {/* زرار الحذف السريع */}
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity text-destructive"
+                    onClick={() => handleDelete(track.id)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+              </div>
+              <CardDescription className="h-10 overflow-hidden text-ellipsis line-clamp-2">
                 {track.description || "No description provided."}
               </CardDescription>
             </CardHeader>
@@ -186,7 +214,7 @@ export function TrackManagement() {
       </div>
 
       {!loading && tracks.length === 0 && (
-        <div className="text-center py-16 border-2 border-dashed rounded-lg">
+        <div className="text-center py-16 border-2 border-dashed rounded-lg bg-muted/20">
           <h3 className="text-lg font-semibold">No Tracks Found</h3>
           <p className="text-muted-foreground mt-1">
             Get started by creating your first learning track.
