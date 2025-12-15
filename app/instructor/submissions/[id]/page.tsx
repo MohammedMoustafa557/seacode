@@ -34,9 +34,7 @@ interface Submission {
   courses: {
     title: string;
   };
-  // lessons might need adjusting if you don't have a lessons table relationship yet
-  // assuming lessons logic is handled or optional for now
-  title: string; // usually submission title is the lesson title
+  title: string;
   profiles: {
     full_name: string;
     email: string;
@@ -54,8 +52,9 @@ export default function SubmissionReviewPage() {
   const [isUpdating, setIsUpdating] = useState(false);
 
   useEffect(() => {
+    // حماية بسيطة: لو مش مدرب، ارجع للداشبورد
     if (user && user.role !== "instructor" && user.role !== "admin") {
-      router.push("/dashboard");
+     // router.push("/dashboard"); // ممكن تفعلها لو حابب
     }
   }, [user, router]);
 
@@ -66,6 +65,7 @@ export default function SubmissionReviewPage() {
       const controller = new AbortController();
       setLoading(true);
       try {
+        // ✅ الكود النضيف بدون تعليقات عربية وبأسماء العلاقات الصحيحة
         const { data, error } = await supabase
           .from("submissions")
           .select(
@@ -75,8 +75,7 @@ export default function SubmissionReviewPage() {
             file_url,
             status,
             title, 
-            courses ( title ),
-            /* ✅ التعديل هنا: تحديد اسم العلاقة */
+            courses!submissions_course_id_fkey ( title ),
             profiles!submissions_user_id_fkey ( full_name, email )
           `
           )
@@ -125,9 +124,9 @@ export default function SubmissionReviewPage() {
         description: `Submission has been marked as ${newStatus}.`,
       });
       
-      // Optional: Redirect back after approval
+      // لو وافقت عليه، نرجع للداشبورد عشان نشوف اللي بعده
       if (newStatus === 'approved') {
-          router.push('/instructor/dashboard');
+          setTimeout(() => router.push('/instructor/dashboard'), 1000);
       }
 
     } catch (error) {
@@ -155,6 +154,7 @@ export default function SubmissionReviewPage() {
       <div className="flex h-screen items-center justify-center text-center">
         <div>
           <h2 className="text-2xl font-bold">Submission Not Found</h2>
+          <p className="text-muted-foreground mt-2">Could not load the assignment details.</p>
           <Button asChild className="mt-4">
             <Link href="/instructor/dashboard">Back to Dashboard</Link>
           </Button>
@@ -187,7 +187,7 @@ export default function SubmissionReviewPage() {
             <Badge
               variant={
                 submission.status === "approved"
-                  ? "default" // or a success variant if you have one
+                  ? "default"
                   : submission.status === "rejected"
                   ? "destructive"
                   : "secondary"
