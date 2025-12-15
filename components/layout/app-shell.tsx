@@ -1,9 +1,9 @@
-"use client" // ✅ تمام جداً
+"use client"
 
 import { useState, useEffect } from "react"
 import { useAuth } from "@/contexts/auth-context"
 import { useRouter, usePathname } from "next/navigation"
-import { Loader2, Menu, Bell, User, LogOut } from "lucide-react"
+import { Loader2, Menu, Bell, User as UserIcon, LogOut } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
@@ -23,17 +23,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const pathname = usePathname()
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
+  
+  // حالة عشان نمنع الوميض (Flickering)
+  const [isRedirecting, setIsRedirecting] = useState(false);
 
-  // حماية التوجيه
   useEffect(() => {
+    // لو التحميل خلص ومفيش يوزر، وديه اللوجين
     if (!isLoading && !user) {
+      setIsRedirecting(true); // ابدأ حالة التوجيه
       router.push("/login")
     }
   }, [user, isLoading, router])
 
-  if (isLoading) return <div className="flex h-screen items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-  
-  // تعديل بسيط: إرجاع null لو مفيش يوزر عشان ميعرضش صفحة فاضية قبل التوجيه
+  // 🔥 التعديل المهم: عرض اللودر لو بنحمل أو بيتم التوجيه
+  if (isLoading || isRedirecting) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center bg-background">
+        <div className="flex flex-col items-center gap-4">
+            <Loader2 className="h-10 w-10 animate-spin text-primary" />
+            <p className="text-sm text-muted-foreground animate-pulse">Loading Academy...</p>
+        </div>
+      </div>
+    )
+  }
+
+  // لو مفيش يوزر (ولسه بنعمل redirect)، مرجعش حاجة عشان الصفحة متبقاش بيضاء وتخض المستخدم
   if (!user) return null 
 
   return (
@@ -71,7 +85,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="relative h-8 w-8 rounded-full">
                   <Avatar className="h-9 w-9 border">
-                    {/* ✅ التعديل هنا: استخدمنا user.avatar مباشرة من الكونتكست */}
                     <AvatarImage src={user.avatar} />
                     <AvatarFallback>{user.name?.slice(0, 2).toUpperCase()}</AvatarFallback>
                   </Avatar>
@@ -80,14 +93,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <DropdownMenuContent className="w-56" align="end">
                 <DropdownMenuLabel>
                     <div className="flex flex-col space-y-1">
-                        {/* ✅ عرض الاسم والايميل بشكل منظم */}
                         <p className="text-sm font-medium leading-none">{user.name}</p>
                         <p className="text-xs leading-none text-muted-foreground">{user.email}</p>
                     </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild className="cursor-pointer">
-                    <Link href="/settings"><User className="mr-2 h-4 w-4" /> Profile</Link>
+                    <Link href="/settings"><UserIcon className="mr-2 h-4 w-4" /> Profile</Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => signOut()} className="text-red-600 cursor-pointer">
                     <LogOut className="mr-2 h-4 w-4" /> Log out
