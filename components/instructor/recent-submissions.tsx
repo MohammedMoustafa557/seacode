@@ -23,11 +23,12 @@ export function RecentSubmissions({ instructorId }: { instructorId: string }) {
           .from('submissions')
           .select(`
               id, title, status, submitted_at, grade,
-              user:profiles(full_name, avatar_url),
+              
+              /* ✅ التعديل هنا: ضفنا اسم العلاقة !submissions_user_id_fkey */
+              user:profiles!submissions_user_id_fkey(full_name, avatar_url),
+              
               course:courses(title)
           `)
-          // لو عايز تجيب بس التسليمات الخاصة بكورسات هذا المدرب (اختياري بس أفضل)
-          // .eq('course.instructor_id', instructorId) 
           .order('submitted_at', { ascending: false })
           .limit(5)
         
@@ -104,11 +105,9 @@ export function RecentSubmissions({ instructorId }: { instructorId: string }) {
               <div key={submission.id} className="flex items-center gap-3 p-3 rounded-lg bg-muted/30">
                 <Avatar className="h-9 w-9 border border-border">
                   <AvatarImage src={submission.user?.avatar_url} />
-                  {/* ✅ هنا عدلنا الاسم ليقرأ من full_name */}
                   <AvatarFallback>{getInitials(submission.user?.full_name)}</AvatarFallback>
                 </Avatar>
                 <div className="flex-1 min-w-0">
-                  {/* ✅ وهنا كمان */}
                   <p className="font-medium text-foreground text-sm truncate">
                     {submission.user?.full_name || "Unknown Student"}
                   </p>
