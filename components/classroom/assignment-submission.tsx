@@ -58,17 +58,18 @@ export function AssignmentSubmission({
     const checkSubmissionStatus = async () => {
       setIsLoadingStatus(true);
       try {
+        // ✅ التعديل هنا: استخدمنا maybeSingle بدلاً من single
+        // عشان لو مفيش تسليم ميرجعش Error 406
         const { data, error } = await supabase
           .from("submissions")
           .select("id, status")
           .eq("user_id", user.id)
           .eq("lesson_id", lessonId)
-          .abortSignal(controller.signal) // Pass the abort signal to the query
-          .single();
+          .abortSignal(controller.signal)
+          .maybeSingle(); 
 
-        if (error && error.code !== "PGRST116") {
-          // PGRST116 = no rows found, which is not an error here
-          // We also don't want to treat a user-initiated cancellation as an error
+        // لو فيه خطأ حقيقي (غير إن النتيجة فاضية) نعرضه
+        if (error) {
           if (error.name !== "AbortError") {
             throw error;
           }
@@ -78,6 +79,7 @@ export function AssignmentSubmission({
           setSubmissionId(data.id);
           setSubmissionStatus(data.status as any);
         } else {
+          // لو مفيش داتا، يعني الطالب لسه مسلمش (وضع طبيعي)
           setSubmissionStatus(null);
         }
       } catch (error: any) {
@@ -85,18 +87,11 @@ export function AssignmentSubmission({
           error.name === "AbortError" ||
           (error.message && error.message.includes("aborted"));
 
-        // Don't log aborted requests as errors, as this is expected behavior
         if (!isAbortError) {
           console.error("Error checking submission status:", error);
-          toast({
-            variant: "destructive",
-            title: "Error",
-            description:
-              "Could not check assignment status. " + (error?.message || ""),
-          });
+          // ممكن نخفي التوست هنا عشان ميظهرش أول ما الصفحة تفتح لو فيه مشكلة بسيطة
         }
       } finally {
-        // Only update the loading state if the request wasn't cancelled
         if (!controller.signal.aborted) {
           setIsLoadingStatus(false);
         }
@@ -105,11 +100,11 @@ export function AssignmentSubmission({
 
     checkSubmissionStatus();
 
-    // Cleanup function: this runs when the component unmounts or dependencies change
     return () => {
       controller.abort();
     };
   }, [user, lessonId, toast]);
+
   const handleSubmit = async () => {
     if (!projectUrl) {
       toast({
@@ -134,17 +129,18 @@ export function AssignmentSubmission({
     try {
       let error;
       if (submissionId) {
-        // This is a resubmission, so we UPDATE
+        // تحديث التسليم الموجود
         const { error: updateError } = await supabase
           .from("submissions")
           .update({
             file_url: projectUrl,
             status: "pending",
+            // ممكن نضيف updated_at هنا لو العمود موجود
           })
           .eq("id", submissionId);
         error = updateError;
       } else {
-        // This is a new submission, so we INSERT
+        // إنشاء تسليم جديد
         const { error: insertError } = await supabase
           .from("submissions")
           .insert([
@@ -214,10 +210,10 @@ export function AssignmentSubmission({
             <span className="text-sm font-medium">Changes Requested</span>
           </div>
         ) : (
-          "" // No status yet, button will be shown below
+          "" 
         )}
 
-        {/* Show submit button if not yet submitted, or if rejected */}
+        {/* زر التسليم يظهر لو مفيش حالة أو الحالة مرفوضة */}
         {!submissionStatus || submissionStatus === "rejected" ? (
           <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
@@ -247,7 +243,7 @@ export function AssignmentSubmission({
                     </AlertDescription>
                   </Alert>
                 )}
-                {/* حقل إدخال الرابط */}
+                
                 <div className="space-y-2">
                   <Label htmlFor="url">Project URL</Label>
                   <div className="relative">
