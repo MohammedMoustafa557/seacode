@@ -1,6 +1,5 @@
 "use client";
 
-import { ScheduleLiveSessionForm } from "@/components/instructor/schedule-live-session-form";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/auth-context";
 import { supabase } from "@/lib/supabase";
@@ -9,6 +8,7 @@ import { InstructorUpcomingSessionsCard } from "@/components/instructor/upcoming
 import { InstructorStats } from "@/components/instructor/instructor-stats";
 import { InstructorCourses } from "@/components/instructor/instructor-courses";
 import { RecentSubmissions } from "@/components/instructor/recent-submissions";
+import { ScheduleLiveSessionForm } from "@/components/instructor/schedule-live-session-form";
 import {
   Card,
   CardContent,
@@ -31,7 +31,7 @@ interface Course {
 }
 
 export function InstructorDashboardView() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading } = useAuth(); // استخدام isLoading من الكونتكست
 
   const [stats, setStats] = useState({
     totalStudents: 0,
@@ -44,14 +44,21 @@ export function InstructorDashboardView() {
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
 
   useEffect(() => {
-    async function fetchDashboardData() {
-      if (!user) return;
+    // 1. لو لسه بنحمل بيانات اليوزر، منعملش حاجة
+    if (isLoading) return;
+    
+    // 2. لو التحميل خلص ومفيش يوزر (حالة نادرة لأن الـ AppShell بيعمل Redirect)، نخرج
+    if (!user) {
+        setLoadingStats(false);
+        return;
+    }
 
+    async function fetchDashboardData() {
       try {
         const { data: coursesData, error } = await supabase
           .from("courses")
           .select("id, title, price, total_students, rating")
-          .eq("instructor_id", user.id);
+          .eq("instructor_id", user!.id); // استخدام ! لأننا متأكدين من وجود اليوزر
 
         if (error) throw error;
 
@@ -85,9 +92,10 @@ export function InstructorDashboardView() {
       }
     }
 
-    if (!isLoading) fetchDashboardData();
-  }, [user, isLoading]);
+    fetchDashboardData();
+  }, [user, isLoading]); // الاعتماديات السليمة
 
+  // عرض شاشة التحميل فقط لو الكونتكست أو البيانات لسه بتحمل
   if (isLoading || loadingStats) {
     return (
       <div className="flex h-full items-center justify-center min-h-[50vh]">
@@ -103,7 +111,7 @@ export function InstructorDashboardView() {
           Instructor Dashboard
         </h1>
         <p className="text-muted-foreground">
-          Welcome back, {user?.name?.split(" ")[0] || user?.email}! Here&apos;s
+          Welcome back, {user?.name?.split(" ")[0] || "Instructor"}! Here&apos;s
           your teaching overview.
         </p>
       </div>
@@ -112,8 +120,9 @@ export function InstructorDashboardView() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-6">
-          <InstructorCourses instructorId={user?.id!} />
-          <RecentSubmissions instructorId={user?.id!} />
+          {/* التأكد من وجود ID قبل التمرير */}
+          {user?.id && <InstructorCourses instructorId={user.id} />}
+          {user?.id && <RecentSubmissions instructorId={user.id} />}
         </div>
         <div className="space-y-6">
           <Card>
