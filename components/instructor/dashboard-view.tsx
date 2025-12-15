@@ -120,9 +120,9 @@ export function InstructorDashboardView() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-6">
-          {/* التأكد من وجود ID قبل التمرير */}
-          {user?.id && <InstructorCourses instructorId={user.id} />}
-          {user?.id && <RecentSubmissions instructorId={user.id} />}
+          {/* ✅ التعديل هنا: تمرير ID مباشرة بدون شرط && */}
+          <InstructorCourses instructorId={user!.id} />
+          <RecentSubmissions instructorId={user!.id} />
         </div>
         <div className="space-y-6">
           <Card>
