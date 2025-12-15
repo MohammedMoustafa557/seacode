@@ -23,17 +23,13 @@ export function RecentSubmissions({ instructorId }: { instructorId: string }) {
           .from('submissions')
           .select(`
               id, title, status, submitted_at, grade,
-              /* بنحاول نجيب اليوزر، ولو فشل مش مشكلة */
               user:profiles!submissions_user_id_fkey(full_name, avatar_url),
               course:courses(title)
           `)
           .order('submitted_at', { ascending: false })
           .limit(5)
         
-        if (data) {
-            console.log("Submissions Data:", data); // ✅ عشان نشوف في الكونسول إيه اللي راجع
-            setSubmissions(data)
-        }
+        if (data) setSubmissions(data)
         if (error) console.error("Error query:", error)
           
       } catch (error) {
@@ -55,7 +51,7 @@ export function RecentSubmissions({ instructorId }: { instructorId: string }) {
   }
 
   const formatDate = (dateStr: string) => {
-    if (!dateStr) return "Unknown date"
+    if (!dateStr) return "Unknown"
     const date = new Date(dateStr)
     const now = new Date()
     const diff = now.getTime() - date.getTime()
@@ -109,12 +105,11 @@ export function RecentSubmissions({ instructorId }: { instructorId: string }) {
                 </Avatar>
                 <div className="flex-1 min-w-0">
                   <p className="font-medium text-foreground text-sm truncate">
-                    {/* ✅ لو مفيش اسم، نكتب "Unknown" عشان الصف ميختفيش */}
                     {submission.user?.full_name || "Unknown Student"}
                   </p>
-                  <p className="text-xs text-muted-foreground truncate">{submission.title || "Untitled Assignment"}</p>
+                  <p className="text-xs text-muted-foreground truncate">{submission.title}</p>
                   <p className="text-xs text-muted-foreground">
-                    {submission.course?.title || "Unknown Course"} • {formatDate(submission.submitted_at)}
+                    {submission.course?.title} • {formatDate(submission.submitted_at)}
                   </p>
                 </div>
                 {submission.status === "pending" ? (
