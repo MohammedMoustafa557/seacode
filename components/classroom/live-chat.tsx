@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useMemo } from "react";
-import { Send, Trash2 } from "lucide-react";
+import { Send, Trash2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -11,14 +11,15 @@ import { supabase } from "@/lib/supabase";
 import { RealtimeChannel } from "@supabase/supabase-js";
 import { formatDistanceToNow } from "date-fns";
 
-// Define the structure of a message with user profile
+// ✅ تحديث الانترفيس ليطابق جدول profiles
 interface Message {
   id: string;
   created_at: string;
   message: string;
   user_id: string;
-  users: {
-    name: string;
+  // هنا التغيير: الربط مع profiles
+  user: {
+    full_name: string;
     avatar_url: string | null;
   } | null;
 }
@@ -33,8 +34,10 @@ export function LiveChat({
   const { user } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
   const bottomRef = useRef<HTMLDivElement>(null);
   const channelRef = useRef<RealtimeChannel | null>(null);
+  
   // State for typing indicator
   const [typingUsers, setTypingUsers] = useState<Record<string, string>>({});
   const typingTimers = useRef<Record<string, NodeJS.Timeout>>({});
@@ -42,21 +45,29 @@ export function LiveChat({
 
   // Effect for fetching messages and setting up realtime subscription
   useEffect(() => {
-    if (!courseId || !user) return;
+    if (!courseId) return;
 
     // 1. Fetch initial messages
     const fetchMessages = async () => {
+      // ✅ التعديل السحري: user:profiles بيعمل Alias عشان نستخدم msg.user بسهولة
       const { data, error } = await supabase
         .from("live_chat_messages")
-        .select("id, created_at, message, user_id, users ( name, avatar_url )")
+        .select(`
+          id, 
+          created_at, 
+          message, 
+          user_id, 
+          user:profiles ( full_name, avatar_url )
+        `)
         .eq("course_id", courseId)
         .order("created_at", { ascending: true });
 
       if (error) {
         console.error("Error fetching chat messages:", error);
       } else {
-        setMessages(data || []);
+        setMessages(data as any || []);
       }
+      setIsLoading(false);
     };
 
     fetchMessages();
@@ -68,15 +79,14 @@ export function LiveChat({
     channel
       // 2a. Listen for typing events
       .on("broadcast", { event: "typing" }, ({ payload }) => {
-        // Don't show typing indicator for the current user
         if (payload.userId === user?.id) return;
 
         const { userId, userName } = payload;
 
-        // Add user to typing list and set a timer to remove them
         setTypingUsers((prev) => ({ ...prev, [userId]: userName }));
         if (typingTimers.current[userId])
           clearTimeout(typingTimers.current[userId]);
+        
         typingTimers.current[userId] = setTimeout(() => {
           setTypingUsers((prev) => {
             const newTypingUsers = { ...prev };
@@ -95,21 +105,19 @@ export function LiveChat({
           filter: `course_id=eq.${courseId}`,
         },
         async (payload) => {
-          // The payload.new is the inserted row. We need to fetch the profile info.
-          const { data: userData, error } = await supabase
-            .from("users")
-            .select("name, avatar_url")
+          // ✅ بنجيب بيانات البروفايل من الجدول الصح profiles
+          const { data: userData } = await supabase
+            .from("profiles")
+            .select("full_name, avatar_url")
             .eq("id", payload.new.user_id)
             .single();
 
-          if (error) {
-            console.error("Error fetching user info for new message:", error);
-            return;
-          }
-
           const newMessage: Message = {
-            ...(payload.new as Omit<Message, "users">),
-            users: userData,
+            id: payload.new.id,
+            created_at: payload.new.created_at,
+            message: payload.new.message,
+            user_id: payload.new.user_id,
+            user: userData, // نربط البيانات
           };
 
           setMessages((currentMessages) => [...currentMessages, newMessage]);
@@ -125,7 +133,6 @@ export function LiveChat({
           filter: `course_id=eq.${courseId}`,
         },
         (payload) => {
-          // Remove the deleted message from the state
           setMessages((currentMessages) =>
             currentMessages.filter((msg) => msg.id !== payload.old.id)
           );
@@ -139,7 +146,6 @@ export function LiveChat({
         supabase.removeChannel(channelRef.current);
         channelRef.current = null;
       }
-      // Clear all typing timers on unmount
       Object.values(typingTimers.current).forEach(clearTimeout);
     };
   }, [courseId, user?.id]);
@@ -147,33 +153,29 @@ export function LiveChat({
   // Scroll to bottom when new messages arrive
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  }, [messages, typingUsers]);
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!inputValue.trim() || !user) return;
 
+    const msgContent = inputValue.trim();
+    setInputValue(""); // Optimistic clear
+
     const { error } = await supabase.from("live_chat_messages").insert({
       course_id: courseId,
       user_id: user.id,
-      message: inputValue.trim(),
+      message: msgContent,
     });
 
     if (error) {
       console.error("Error sending message:", error);
-    } else {
-      setInputValue("");
+      setInputValue(msgContent); // Revert on error
     }
   };
 
   const handleDeleteMessage = async (messageId: string) => {
-    if (
-      !window.confirm(
-        "Are you sure you want to delete this message? This action cannot be undone."
-      )
-    ) {
-      return;
-    }
+    if (!confirm("Delete this message?")) return;
 
     const { error } = await supabase
       .from("live_chat_messages")
@@ -183,7 +185,6 @@ export function LiveChat({
     if (error) console.error("Error deleting message:", error);
   };
 
-  // Broadcast typing event (throttled)
   const handleTyping = () => {
     if (!channelRef.current || !user || !user.name) return;
 
@@ -195,7 +196,6 @@ export function LiveChat({
         payload: { userId: user.id, userName: user.name.split(" ")[0] },
       });
 
-      // Allow sending another typing event after 1.5 seconds
       setTimeout(() => {
         isTypingRef.current = false;
       }, 1500);
@@ -203,7 +203,7 @@ export function LiveChat({
   };
 
   const getInitials = (name: string) => {
-    return name
+    return (name || "User")
       .split(" ")
       .map((n) => n[0])
       .join("")
@@ -223,6 +223,14 @@ export function LiveChat({
     } typing...`;
   }, [typingUsers]);
 
+  if (isLoading) {
+    return (
+      <div className="flex flex-1 items-center justify-center h-full bg-background border-t border-border">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-1 flex-col h-full bg-background border-t border-border">
       <div className="flex items-center justify-between border-b border-border px-4 py-2 bg-secondary/10">
@@ -235,59 +243,72 @@ export function LiveChat({
 
       <ScrollArea className="flex-1 p-4 h-[200px]">
         <div className="space-y-4">
-          {messages.map((msg) => {
-            const userName = msg.users?.name || "Anonymous";
-            const isCurrentUser = msg.user_id === user?.id;
+          {messages.length === 0 ? (
+            <div className="text-center text-xs text-muted-foreground py-10 opacity-70">
+              No messages yet. Say hello! 👋
+            </div>
+          ) : (
+            messages.map((msg) => {
+              // ✅ استخدام msg.user.full_name الجديد
+              const userName = msg.user?.full_name || "Anonymous";
+              const isCurrentUser = msg.user_id === user?.id;
 
-            return (
-              <div
-                key={msg.id}
-                className="flex gap-3 animate-in fade-in slide-in-from-bottom-2 group"
-              >
-                <Avatar className="h-8 w-8 border border-border">
-                  <AvatarImage
-                    src={
-                      msg.users?.avatar_url ||
-                      `https://api.dicebear.com/7.x/initials/svg?seed=${userName}`
-                    }
-                  />
-                  <AvatarFallback className="text-xs bg-primary/10 text-primary">
-                    {getInitials(userName)}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="flex-1">
-                  <div className="flex items-baseline gap-2">
-                    <span
-                      className={`text-sm font-medium ${
-                        isCurrentUser ? "text-primary" : "text-foreground"
-                      }`}
-                    >
-                      {isCurrentUser ? "You" : userName.split(" ")[0]}
-                    </span>
-                    <span className="text-[10px] text-muted-foreground">
-                      {formatDistanceToNow(new Date(msg.created_at), {
-                        addSuffix: true,
-                      })}
-                    </span>
+              return (
+                <div
+                  key={msg.id}
+                  className={`flex gap-3 animate-in fade-in slide-in-from-bottom-2 group ${isCurrentUser ? "flex-row-reverse" : ""}`}
+                >
+                  <Avatar className="h-8 w-8 border border-border mt-1">
+                    <AvatarImage
+                      src={msg.user?.avatar_url || undefined}
+                    />
+                    <AvatarFallback className="text-xs bg-primary/10 text-primary">
+                      {getInitials(userName)}
+                    </AvatarFallback>
+                  </Avatar>
+                  
+                  <div className={`flex flex-col max-w-[80%] ${isCurrentUser ? "items-end" : "items-start"}`}>
+                    <div className="flex items-baseline gap-2 mb-1">
+                      <span className={`text-xs font-medium ${isCurrentUser ? "text-primary" : "text-foreground"}`}>
+                        {isCurrentUser ? "You" : userName.split(" ")[0]}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground">
+                        {formatDistanceToNow(new Date(msg.created_at), { addSuffix: true })}
+                      </span>
+                    </div>
+                    
+                    <div className={`px-3 py-2 rounded-lg text-sm leading-snug break-words ${
+                        isCurrentUser 
+                        ? "bg-primary text-primary-foreground rounded-tr-none" 
+                        : "bg-muted text-foreground rounded-tl-none"
+                    }`}>
+                      {msg.message}
+                    </div>
                   </div>
-                  <p className="text-sm text-muted-foreground leading-snug">
-                    {msg.message}
-                  </p>
+
+                  {isInstructor && !isCurrentUser && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6 text-muted-foreground hover:text-destructive hover:bg-destructive/10 opacity-0 group-hover:opacity-100 transition-opacity self-center"
+                      onClick={() => handleDeleteMessage(msg.id)}
+                      title="Delete message"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
                 </div>
-                {isInstructor && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-6 w-6 text-muted-foreground hover:text-destructive hover:bg-destructive/10 opacity-0 group-hover:opacity-100 transition-opacity"
-                    onClick={() => handleDeleteMessage(msg.id)}
-                    title="Delete message"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                )}
-              </div>
-            );
-          })}
+              );
+            })
+          )}
+          
+          {/* Typing Indicator */}
+          {typingDisplay && (
+             <div className="text-xs text-muted-foreground italic animate-pulse px-2">
+                {typingDisplay}
+             </div>
+          )}
+          
           <div ref={bottomRef} />
         </div>
       </ScrollArea>
@@ -297,7 +318,10 @@ export function LiveChat({
           <Input
             placeholder="Send a message..."
             value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
+            onChange={(e) => {
+                setInputValue(e.target.value);
+                handleTyping();
+            }}
             className="flex-1 h-9"
             disabled={!user}
           />
