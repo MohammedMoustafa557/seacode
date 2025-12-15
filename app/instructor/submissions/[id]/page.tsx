@@ -52,9 +52,9 @@ export default function SubmissionReviewPage() {
   const [isUpdating, setIsUpdating] = useState(false);
 
   useEffect(() => {
-    // حماية بسيطة: لو مش مدرب، ارجع للداشبورد
+    // توجيه المستخدم لو مش مدرب (اختياري)
     if (user && user.role !== "instructor" && user.role !== "admin") {
-     // router.push("/dashboard"); // ممكن تفعلها لو حابب
+      // router.push("/dashboard"); 
     }
   }, [user, router]);
 
@@ -65,7 +65,8 @@ export default function SubmissionReviewPage() {
       const controller = new AbortController();
       setLoading(true);
       try {
-        // ✅ الكود النضيف بدون تعليقات عربية وبأسماء العلاقات الصحيحة
+        // ✅ الكود النضيف تماماً بدون أي تعليقات داخل النص
+        // ✅ استخدامنا names العلاقات الصحيحة: submissions_user_id_fkey و submissions_course_id_fkey
         const { data, error } = await supabase
           .from("submissions")
           .select(
@@ -124,7 +125,7 @@ export default function SubmissionReviewPage() {
         description: `Submission has been marked as ${newStatus}.`,
       });
       
-      // لو وافقت عليه، نرجع للداشبورد عشان نشوف اللي بعده
+      // لو تمت الموافقة، نرجع للداشبورد بعد ثانية
       if (newStatus === 'approved') {
           setTimeout(() => router.push('/instructor/dashboard'), 1000);
       }
