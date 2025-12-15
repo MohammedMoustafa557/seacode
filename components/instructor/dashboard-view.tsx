@@ -160,6 +160,7 @@ export function InstructorDashboardView() {
             </CardContent>
           </Card>
           <InstructorUpcomingSessionsCard />
+          <RecentSubmissions instructorId={user!.id} />
         </div>
       </div>
     </div>
