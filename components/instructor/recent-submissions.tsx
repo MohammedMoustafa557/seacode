@@ -107,9 +107,9 @@ export function RecentSubmissions({ instructorId }: { instructorId: string }) {
                   <p className="font-medium text-foreground text-sm truncate">
                     {submission.user?.full_name || "Unknown Student"}
                   </p>
-                  <p className="text-xs text-muted-foreground truncate">{submission.title}</p>
+                  <p className="text-xs text-muted-foreground truncate">{submission.title || "Untitled"}</p>
                   <p className="text-xs text-muted-foreground">
-                    {submission.course?.title} • {formatDate(submission.submitted_at)}
+                    {submission.course?.title || "Unknown Course"} • {formatDate(submission.submitted_at)}
                   </p>
                 </div>
                 {submission.status === "pending" ? (
