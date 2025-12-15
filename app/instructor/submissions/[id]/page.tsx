@@ -26,7 +26,6 @@ import { useToast } from "@/hooks/use-toast";
 import Link from "next/link";
 import { useRouter, useParams } from "next/navigation";
 
-// Define the structure of the submission data we expect
 interface Submission {
   id: string;
   submitted_at: string;
@@ -35,9 +34,9 @@ interface Submission {
   courses: {
     title: string;
   };
-  lessons: {
-    title: string;
-  };
+  // lessons might need adjusting if you don't have a lessons table relationship yet
+  // assuming lessons logic is handled or optional for now
+  title: string; // usually submission title is the lesson title
   profiles: {
     full_name: string;
     email: string;
@@ -55,9 +54,8 @@ export default function SubmissionReviewPage() {
   const [isUpdating, setIsUpdating] = useState(false);
 
   useEffect(() => {
-    // Redirect if user is not an instructor
-    if (user && user.user_metadata?.role !== "instructor") {
-      router.push("/dashboard"); // Or to a generic "access denied" page
+    if (user && user.role !== "instructor" && user.role !== "admin") {
+      router.push("/dashboard");
     }
   }, [user, router]);
 
@@ -76,29 +74,26 @@ export default function SubmissionReviewPage() {
             submitted_at,
             file_url,
             status,
+            title, 
             courses ( title ),
-            lessons ( title ),
-            profiles ( full_name, email )
+            /* ✅ التعديل هنا: تحديد اسم العلاقة */
+            profiles!submissions_user_id_fkey ( full_name, email )
           `
           )
           .eq("id", id)
           .abortSignal(controller.signal)
           .single();
 
-        if (error) {
-          if (error.name !== "AbortError") {
-            throw error;
-          }
-        }
+        if (error) throw error;
 
-        setSubmission(data as Submission);
+        setSubmission(data as any);
       } catch (error: any) {
         if (error.name !== "AbortError") {
           console.error("Error fetching submission:", error);
           toast({
             variant: "destructive",
             title: "Error",
-            description: error.message || "Could not fetch submission details.",
+            description: "Could not fetch submission details.",
           });
         }
       } finally {
@@ -118,18 +113,23 @@ export default function SubmissionReviewPage() {
         .from("submissions")
         .update({ status: newStatus })
         .eq("id", id)
-        .select() // Select the updated row
-        .single(); // We expect only one row back
+        .select()
+        .single();
 
       if (error) throw error;
 
-      // Update local state with the confirmed data from the database
-      setSubmission(updatedSubmission as Submission);
+      setSubmission((prev) => prev ? { ...prev, status: newStatus } : null);
 
       toast({
         title: "Status Updated",
         description: `Submission has been marked as ${newStatus}.`,
       });
+      
+      // Optional: Redirect back after approval
+      if (newStatus === 'approved') {
+          router.push('/instructor/dashboard');
+      }
+
     } catch (error) {
       console.error("Error updating status:", error);
       toast({
@@ -155,9 +155,6 @@ export default function SubmissionReviewPage() {
       <div className="flex h-screen items-center justify-center text-center">
         <div>
           <h2 className="text-2xl font-bold">Submission Not Found</h2>
-          <p className="text-muted-foreground">
-            The requested submission could not be found.
-          </p>
           <Button asChild className="mt-4">
             <Link href="/instructor/dashboard">Back to Dashboard</Link>
           </Button>
@@ -167,12 +164,12 @@ export default function SubmissionReviewPage() {
   }
 
   return (
-    <div className="container mx-auto max-w-4xl py-8">
+    <div className="container mx-auto max-w-4xl py-8 px-4">
       <div className="mb-6">
         <Button variant="ghost" asChild>
           <Link href="/instructor/dashboard">
             <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Submissions
+            Back to Dashboard
           </Link>
         </Button>
       </div>
@@ -190,7 +187,7 @@ export default function SubmissionReviewPage() {
             <Badge
               variant={
                 submission.status === "approved"
-                  ? "default"
+                  ? "default" // or a success variant if you have one
                   : submission.status === "rejected"
                   ? "destructive"
                   : "secondary"
@@ -208,8 +205,8 @@ export default function SubmissionReviewPage() {
                 <User className="w-4 h-4 mr-2" /> Student
               </h3>
               <p>
-                {submission.profiles?.full_name || "N/A"} (
-                {submission.profiles?.email || "N/A"})
+                {submission.profiles?.full_name || "Unknown"} <br/>
+                <span className="text-xs text-muted-foreground">{submission.profiles?.email}</span>
               </p>
             </div>
             <div className="space-y-1">
@@ -220,13 +217,13 @@ export default function SubmissionReviewPage() {
             </div>
             <div className="space-y-1">
               <h3 className="font-semibold flex items-center text-muted-foreground">
-                <FileText className="w-4 h-4 mr-2" /> Lesson
+                <FileText className="w-4 h-4 mr-2" /> Assignment
               </h3>
-              <p>{submission.lessons?.title || "N/A"}</p>
+              <p>{submission.title || "Assignment"}</p>
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2 p-4 bg-muted/50 rounded-lg border">
             <h3 className="font-semibold flex items-center text-muted-foreground">
               <LinkIcon className="w-4 h-4 mr-2" /> Submitted Link
             </h3>
@@ -234,7 +231,7 @@ export default function SubmissionReviewPage() {
               href={submission.file_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-primary hover:underline break-all"
+              className="text-blue-600 hover:underline break-all font-mono text-sm"
             >
               {submission.file_url}
             </a>
@@ -256,7 +253,7 @@ export default function SubmissionReviewPage() {
             <Button
               onClick={() => handleUpdateStatus("approved")}
               disabled={isUpdating || submission.status === "approved"}
-              className="bg-green-600 hover:bg-green-700"
+              className="bg-green-600 hover:bg-green-700 text-white"
             >
               {isUpdating ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
