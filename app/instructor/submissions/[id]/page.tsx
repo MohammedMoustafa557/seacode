@@ -26,6 +26,12 @@ import { useToast } from "@/hooks/use-toast";
 import Link from "next/link";
 import { useRouter, useParams } from "next/navigation";
 
+// ✅ 1. تعديل الانترفيس عشان يقبل مصفوفة أو أوبجكت
+interface ProfileData {
+  full_name: string;
+  email: string;
+}
+
 interface Submission {
   id: string;
   submitted_at: string;
@@ -35,10 +41,8 @@ interface Submission {
     title: string;
   };
   title: string;
-  profiles: {
-    full_name: string;
-    email: string;
-  };
+  // هنا التريك: بنقوله ممكن تيجي مصفوفة وممكن تيجي أوبجكت
+  profiles: ProfileData | ProfileData[]; 
 }
 
 export default function SubmissionReviewPage() {
@@ -52,7 +56,6 @@ export default function SubmissionReviewPage() {
   const [isUpdating, setIsUpdating] = useState(false);
 
   useEffect(() => {
-    // توجيه المستخدم لو مش مدرب (اختياري)
     if (user && user.role !== "instructor" && user.role !== "admin") {
       // router.push("/dashboard"); 
     }
@@ -65,8 +68,6 @@ export default function SubmissionReviewPage() {
       const controller = new AbortController();
       setLoading(true);
       try {
-        // ✅ الكود النضيف تماماً بدون أي تعليقات داخل النص
-        // ✅ استخدامنا names العلاقات الصحيحة: submissions_user_id_fkey و submissions_course_id_fkey
         const { data, error } = await supabase
           .from("submissions")
           .select(
@@ -86,15 +87,10 @@ export default function SubmissionReviewPage() {
 
         if (error) throw error;
 
-        setSubmission(data as any);
+        setSubmission(data as unknown as Submission); // Cast آمن
       } catch (error: any) {
         if (error.name !== "AbortError") {
           console.error("Error fetching submission:", error);
-          toast({
-            variant: "destructive",
-            title: "Error",
-            description: "Could not fetch submission details.",
-          });
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -125,7 +121,6 @@ export default function SubmissionReviewPage() {
         description: `Submission has been marked as ${newStatus}.`,
       });
       
-      // لو تمت الموافقة، نرجع للداشبورد بعد ثانية
       if (newStatus === 'approved') {
           setTimeout(() => router.push('/instructor/dashboard'), 1000);
       }
@@ -142,6 +137,19 @@ export default function SubmissionReviewPage() {
     }
   };
 
+  // ✅ 2. دالة مساعدة لاستخراج بيانات الطالب بأمان سواء كانت مصفوفة أو أوبجكت
+  const getProfile = () => {
+    if (!submission?.profiles) return { full_name: "Unknown", email: "" };
+    
+    if (Array.isArray(submission.profiles)) {
+        return submission.profiles[0] || { full_name: "Unknown", email: "" };
+    }
+    return submission.profiles;
+  };
+  
+  // بنستخدم الدالة هنا
+  const profile = getProfile();
+
   if (loading) {
     return (
       <div className="flex h-screen items-center justify-center">
@@ -155,7 +163,6 @@ export default function SubmissionReviewPage() {
       <div className="flex h-screen items-center justify-center text-center">
         <div>
           <h2 className="text-2xl font-bold">Submission Not Found</h2>
-          <p className="text-muted-foreground mt-2">Could not load the assignment details.</p>
           <Button asChild className="mt-4">
             <Link href="/instructor/dashboard">Back to Dashboard</Link>
           </Button>
@@ -205,16 +212,18 @@ export default function SubmissionReviewPage() {
               <h3 className="font-semibold flex items-center text-muted-foreground">
                 <User className="w-4 h-4 mr-2" /> Student
               </h3>
+              {/* ✅ استخدام المتغير الآمن profile */}
               <p>
-                {submission.profiles?.full_name || "Unknown"} <br/>
-                <span className="text-xs text-muted-foreground">{submission.profiles?.email}</span>
+                {profile.full_name} <br/>
+                <span className="text-xs text-muted-foreground">{profile.email}</span>
               </p>
             </div>
             <div className="space-y-1">
               <h3 className="font-semibold flex items-center text-muted-foreground">
                 <Book className="w-4 h-4 mr-2" /> Course
               </h3>
-              <p>{submission.courses?.title || "N/A"}</p>
+              {/* نفس الفكرة للكورسات لو واجهت نفس المشكلة */}
+              <p>{Array.isArray(submission.courses) ? submission.courses[0]?.title : submission.courses?.title || "N/A"}</p>
             </div>
             <div className="space-y-1">
               <h3 className="font-semibold flex items-center text-muted-foreground">
