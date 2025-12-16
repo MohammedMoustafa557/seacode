@@ -122,7 +122,7 @@ export function InstructorDashboardView() {
         <div className="lg:col-span-2 space-y-6">
           {/* ✅ التعديل هنا: تمرير ID مباشرة بدون شرط && */}
           <InstructorCourses instructorId={user!.id} />
-          <RecentSubmissions instructorId={user!.id} />
+          {/* <RecentSubmissions instructorId={user!.id} /> */}
         </div>
         <div className="space-y-6">
           <Card>
@@ -160,7 +160,7 @@ export function InstructorDashboardView() {
             </CardContent>
           </Card>
           <InstructorUpcomingSessionsCard />
-    
+          <RecentSubmissions instructorId={user!.id} />
         </div>
       </div>
     </div>
