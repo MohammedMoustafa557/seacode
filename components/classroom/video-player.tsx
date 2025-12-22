@@ -3,9 +3,6 @@
 import { useState, useEffect, useRef } from "react";
 import {
   Play,
-  Volume2,
-  Maximize,
-  Settings,
   AlertCircle,
   RotateCcw,
   ArrowRight,
@@ -21,343 +18,229 @@ import { useToast } from "@/hooks/use-toast";
 interface VideoPlayerProps {
   url?: string;
   title?: string;
-  lessonId?: string; // 🔥 حقل جديد عشان نعرف ده انهي درس
+  lessonId?: string;
   onVideoEnd?: () => void;
 }
 
-export function VideoPlayer({ url, title, lessonId, onVideoEnd }: VideoPlayerProps) {
+/* =========================
+   Source detection
+========================= */
+type VideoSourceType = "bunny" | "youtube" | "direct" | "hls" | "invalid";
+
+const detectSourceType = (url?: string): VideoSourceType => {
+  if (!url) return "invalid";
+  if (url.includes("iframe.mediadelivery.net")) return "bunny";
+  if (url.includes("youtube.com") || url.includes("youtu.be")) return "youtube";
+  if (url.endsWith(".m3u8")) return "hls";
+  if (url.endsWith(".mp4") || url.endsWith(".webm")) return "direct";
+  return "invalid";
+};
+
+export function VideoPlayer({
+                              url,
+                              title,
+                              lessonId,
+                              onVideoEnd,
+                            }: VideoPlayerProps) {
+  const sourceType = detectSourceType(url);
+
   const [isPlaying, setIsPlaying] = useState(false);
   const [videoHasEnded, setVideoHasEnded] = useState(false);
-  const [thumbnailError, setThumbnailError] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-  const iframeRef = useRef<HTMLIFrameElement>(null);
 
-  // Gamification States
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const hlsRef = useRef<any>(null);
+
   const { user, updateUser } = useAuth();
   const { toast } = useToast();
   const [xpClaimed, setXpClaimed] = useState(false);
 
+  /* =========================
+     Reset on URL change
+  ========================= */
   useEffect(() => {
-    // Autoplay when a new valid URL is provided
     setIsPlaying(!!url);
     setVideoHasEnded(false);
-    setThumbnailError(false);
     setLoadError(false);
-    setXpClaimed(false); // Reset XP status for new video
-    setReloadKey(0);
+    setXpClaimed(false);
   }, [url]);
 
-  // =========================
-  // 🔥 دالة احتساب النقاط عند الانتهاء
-  // =========================
+  /* =========================
+     XP on completion
+  ========================= */
   const handleVideoCompletion = async () => {
     setVideoHasEnded(true);
-    
-    // لو مفيش درس ID أو اليوزر مش مسجل أو أخد النقط قبل كده، نوقف
+
     if (!lessonId || !user || xpClaimed) {
-      if (onVideoEnd) onVideoEnd();
+      onVideoEnd?.();
       return;
     }
 
     try {
-      // 1. استدعاء دالة الداتابيز
-      const { data, error } = await supabase.rpc('complete_lesson', { 
-        p_lesson_id: lessonId 
+      const { data, error } = await supabase.rpc("complete_lesson", {
+        p_lesson_id: lessonId,
       });
 
       if (error) throw error;
 
-      // 2. لو العملية نجحت ورجعت success: true
-      if (data && data.success) {
+      if (data?.success) {
         setXpClaimed(true);
-        
-        // تحديث الواجهة فوراً
         updateUser({ xp: (user.xp || 0) + 10 });
 
-        // إشعار الاحتفال
         toast({
           title: "Lesson Completed! 🎉",
           description: (
-            <div className="flex items-center gap-2 text-green-600 font-bold">
-              <Sparkles className="h-4 w-4 fill-green-600" />
-              <span>+10 XP Added to your profile</span>
-            </div>
+              <div className="flex items-center gap-2 text-green-600 font-bold">
+                <Sparkles className="h-4 w-4 fill-green-600" />
+                <span>+10 XP Added</span>
+              </div>
           ),
         });
       }
-    } catch (error) {
-      console.error("Error claiming XP:", error);
+    } catch (err) {
+      console.error("XP error:", err);
     }
 
-    // استدعاء الدالة الأصلية لو موجودة (عشان ينتقل للدرس اللي بعده مثلاً)
-    if (onVideoEnd) onVideoEnd();
+    onVideoEnd?.();
   };
 
-  // =========================
-  // Bunny.net Player message handling
-  // =========================
+  /* =========================
+     Bunny iframe events
+  ========================= */
   useEffect(() => {
+    if (sourceType !== "bunny") return;
+
     const handleMessage = (event: MessageEvent) => {
       if (event.origin !== "https://iframe.mediadelivery.net") return;
 
-      if (typeof event.data === "object" && event.data.event) {
-        const { event: eventName, value } = event.data;
-
-        if (eventName === "error") {
-          setLoadError(true);
-          console.error(
-            "[VideoPlayer] Received 'error' event from player:",
-            value
-          );
-        }
-
-        if (eventName === "ended") {
-          handleVideoCompletion(); // 🔥 تم التعديل لاستدعاء دالة الـ XP
-        }
-      }
+      if (event.data?.event === "ended") handleVideoCompletion();
+      if (event.data?.event === "error") setLoadError(true);
     };
+
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
-  }, [lessonId, user, xpClaimed, onVideoEnd]); // Added dependencies
+  }, [sourceType, xpClaimed]);
 
-  const handleReplay = () => {
-    setVideoHasEnded(false);
+  /* =========================
+     HLS (m3u8) support
+  ========================= */
+  useEffect(() => {
+    if (sourceType !== "hls" || !videoRef.current || !url) return;
 
-    // For Bunny.net, use the Player API to seek to the beginning and play
-    if (isBunny && iframeRef.current?.contentWindow) {
-      const playerOrigin = "https://iframe.mediadelivery.net";
-      iframeRef.current.contentWindow.postMessage(
-        { event: "setCurrentTime", value: 0 },
-        playerOrigin
-      );
-      iframeRef.current.contentWindow.postMessage(
-        { event: "play" },
-        playerOrigin
-      );
-    } else {
-      // For other video types, falling back to re-rendering
-      setIsPlaying(true);
-    }
-  };
+    let destroyed = false;
 
+    import("hls.js").then(({ default: Hls }) => {
+      if (destroyed) return;
+
+      if (Hls.isSupported()) {
+        hlsRef.current = new Hls();
+        hlsRef.current.loadSource(url);
+        hlsRef.current.attachMedia(videoRef.current);
+      } else if (
+          videoRef.current.canPlayType("application/vnd.apple.mpegurl")
+      ) {
+        videoRef.current.src = url;
+      }
+    });
+
+    return () => {
+      destroyed = true;
+      hlsRef.current?.destroy();
+      hlsRef.current = null;
+    };
+  }, [url, sourceType]);
+
+  /* =========================
+     Helpers
+  ========================= */
   const handleReload = () => {
     setLoadError(false);
     setVideoHasEnded(false);
-    // By changing the key, we force React to re-mount the iframe/video component
-    // which effectively reloads the video source.
-    setReloadKey((prev) => prev + 1);
+    setReloadKey((k) => k + 1);
   };
 
-  // =========================
-  // URL type detection
-  // =========================
-  const isBunny = url?.includes("mediadelivery.net");
-  const isYoutube = url?.includes("youtube.com") || url?.includes("youtu.be");
-  const isDirectVideo =
-    !isBunny &&
-    !isYoutube &&
-    (url?.toLowerCase().endsWith(".mp4") ||
-      url?.toLowerCase().endsWith(".webm"));
-
-  const getYoutubeId = (url: string) => {
-    const match = url.match(
-      /^.*(youtu.be\/|v\/|u\/\w\/|embed\/watch\?v=|&v=)([^#&?]*).*/
-    );
-    return match && match[2].length === 11 ? match[2] : null;
-  };
-  const youtubeId = url ? getYoutubeId(url) : null;
-
-  const getBunnyIds = (bunnyUrl: string) => {
-    const match = bunnyUrl.match(
-      /mediadelivery\.net\/embed\/([^/]+)\/([^/?#&]+)/
-    );
-    if (match && match[1] && match[2]) {
-      return { libraryId: match[1], videoId: match[2] };
-    }
-    return null;
-  };
-  const bunnyIds = isBunny && url ? getBunnyIds(url) : null;
-
-  const thumbnail =
-    isYoutube && youtubeId
-      ? `https://img.youtube.com/vi/${youtubeId}/maxresdefault.jpg`
-      : isBunny && bunnyIds
-      ? `https://videos.videodelivery.net/${bunnyIds.videoId}/thumbnails/poster.jpg`
-      : "/programming-tutorial-video-with-code-on-screen.jpg";
-
+  /* =========================
+     Render
+  ========================= */
   if (!url) {
     return (
-      <div className="flex h-full w-full flex-col items-center justify-center bg-black/90 text-white border border-white/10 rounded-lg">
-        <Play className="h-12 w-12 opacity-20 mb-4" />
-        <p className="text-sm text-muted-foreground">
-          Select a lesson to start watching
-        </p>
-      </div>
+        <div className="flex h-full w-full items-center justify-center bg-black/90 text-white rounded-lg">
+          <Play className="h-12 w-12 opacity-20" />
+        </div>
     );
   }
 
-  const isEmbedLink = isBunny || isYoutube;
-
   return (
-    <div
-      className="relative h-full w-full bg-black overflow-hidden shadow-xl group select-none"
-      onContextMenu={(e) => e.preventDefault()}
-    >
-      {isPlaying ? (
-        <div className="h-full w-full relative">
-          {isEmbedLink ? (
-            isBunny ? (
-              // =========================
-              // Bunny.net iframe with Player API
-              // =========================
-              <iframe
-                key={`bunny-iframe-${reloadKey}`}
-                ref={iframeRef}
-                src={(() => {
-                  // Ensure the URL has the `api=true` parameter for the Player API to work
-                  const videoUrl = new URL(url);
-                  videoUrl.searchParams.set("api", "true");
-                  videoUrl.searchParams.set("loop", "false"); // Explicitly disable looping
-                  return videoUrl.toString();
-                })()}
-                className="h-full w-full border-0"
-                allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;"
-                allowFullScreen
-                title={title || "Lesson Video"}
-              />
-            ) : (
-              // YouTube embed
-              <iframe
-                key={`youtube-iframe-${reloadKey}`}
-                src={`https://www.youtube.com/embed/${youtubeId}?autoplay=1&rel=0&modestbranding=1`}
-                className="h-full w-full border-0"
-                allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;"
-                allowFullScreen
-              />
-            )
-          ) : isDirectVideo ? (
-            <video
-              key={`direct-video-${reloadKey}`}
-              src={url}
-              controls
-              autoPlay
-              controlsList="nodownload noremoteplayback"
-              onEnded={handleVideoCompletion} // 🔥 تم التعديل هنا
-              disablePictureInPicture
-              onError={() => setLoadError(true)}
-              className="h-full w-full object-contain"
-              onContextMenu={(e) => e.preventDefault()}
-            />
-          ) : (
-            <div className="flex h-full flex-col items-center justify-center text-red-400 p-8 bg-gray-900">
-              <AlertCircle className="h-10 w-10 mb-3" />
-              <p className="text-sm text-center">
-                Video URL format is not recognized or is missing content. (Check
-                Bunny.net processing or Domain Security).
-              </p>
-            </div>
-          )}
+      <div className="relative h-full w-full bg-black overflow-hidden">
+        {/* ================= VIDEO ================= */}
+        {isPlaying && (
+            <>
+              {sourceType === "bunny" && (
+                  <iframe
+                      key={reloadKey}
+                      ref={iframeRef}
+                      src={`${url}?api=true&loop=false`}
+                      className="h-full w-full border-0"
+                      allow="autoplay; encrypted-media; picture-in-picture"
+                      allowFullScreen
+                  />
+              )}
 
-          {/* Video Load Error Overlay */}
-          {loadError && !videoHasEnded && (
-            <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-2 bg-black/80 p-4 text-center">
-              <AlertCircle className="h-8 w-8 text-red-500" />
-              <p className="font-semibold text-white">Video Failed to Load</p>
-              <p className="text-xs text-muted-foreground">
-                This is likely a server security issue. Please check the CORS
-                and Allowed Referrers settings on your video host.
-              </p>
-              <Button variant="secondary" onClick={handleReload} className="mt-4">
-                <RotateCcw className="mr-2 h-4 w-4" />
-                Reload Video
+              {sourceType === "youtube" && (
+                  <iframe
+                      key={reloadKey}
+                      src={`https://www.youtube.com/embed/${url.split("v=")[1]}`}
+                      className="h-full w-full border-0"
+                      allow="autoplay; encrypted-media; picture-in-picture"
+                      allowFullScreen
+                  />
+              )}
+
+              {(sourceType === "direct" || sourceType === "hls") && (
+                  <video
+                      key={reloadKey}
+                      ref={videoRef}
+                      controls
+                      autoPlay
+                      onEnded={handleVideoCompletion}
+                      onError={() => setLoadError(true)}
+                      className="h-full w-full object-contain"
+                  />
+              )}
+
+              {sourceType === "invalid" && (
+                  <div className="flex h-full items-center justify-center text-red-400">
+                    Unsupported video source
+                  </div>
+              )}
+            </>
+        )}
+
+        {/* ================= ERROR ================= */}
+        {loadError && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80">
+              <AlertCircle className="h-8 w-8 text-red-500 mb-2" />
+              <p className="text-white font-semibold">Video failed to load</p>
+              <Button onClick={handleReload} className="mt-4">
+                <RotateCcw className="mr-2 h-4 w-4" /> Reload
               </Button>
             </div>
-          )}
+        )}
 
-          {/* End of video overlay */}
-          {videoHasEnded && (
-            <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-300">
-              <p className="text-2xl font-bold text-white flex items-center gap-2">
-                Lesson Complete!
-                {/* إظهار علامة التوثيق لو أخد النقط */}
-                {xpClaimed && <CheckCircle className="text-green-500 h-6 w-6" />}
+        {/* ================= END ================= */}
+        {videoHasEnded && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80">
+              <p className="text-xl text-white font-bold flex items-center gap-2">
+                Lesson Complete
+                {xpClaimed && <CheckCircle className="text-green-500" />}
               </p>
-              
-              <div className="flex gap-4">
-                <Button variant="outline" onClick={handleReplay}>
-                  <RotateCcw className="mr-2 h-4 w-4" />
-                  Replay
-                </Button>
-                <Button
-                  onClick={onVideoEnd}
-                  className="bg-primary hover:bg-primary/90"
-                >
-                  Next
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
-              </div>
+              <Button onClick={onVideoEnd} className="mt-4">
+                Next <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
             </div>
-          )}
-        </div>
-      ) : (
-        <div
-          className="absolute inset-0 flex items-center justify-center cursor-pointer"
-          onClick={() => setIsPlaying(true)}
-        >
-          <div className="absolute inset-0">
-            {isDirectVideo ? (
-              <video
-                key={url}
-                src={url}
-                muted
-                preload="metadata"
-                className="h-full w-full object-cover opacity-80 group-hover:opacity-60"
-                onContextMenu={(e) => e.preventDefault()}
-                onLoadedMetadata={(e) => (e.currentTarget.currentTime = 1)}
-              />
-            ) : thumbnailError ? (
-              <video
-                src="/video-placeholder.mp4"
-                autoPlay
-                loop
-                muted
-                playsInline
-                className="h-full w-full object-cover opacity-50"
-              />
-            ) : (
-              <img
-                src={thumbnail}
-                alt="Course video thumbnail"
-                className="h-full w-full object-cover opacity-60 transition-opacity group-hover:opacity-40"
-                draggable={false}
-                onError={() => setThumbnailError(true)}
-              />
-            )}
-          </div>
-
-          <button className="absolute flex h-16 w-16 items-center justify-center rounded-full bg-primary/90 transition-all hover:scale-110 shadow-lg z-20">
-            <Play
-              className="h-8 w-8 text-primary-foreground ml-1"
-              fill="currentColor"
-            />
-          </button>
-
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-4 z-20">
-            <p className="text-white font-medium mb-3 line-clamp-1">
-              {title || "Lesson Video"}
-            </p>
-            <Slider
-              defaultValue={[0]}
-              max={100}
-              className="mb-3 pointer-events-none opacity-70"
-            />
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-white/80">Click to play</span>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
   );
 }
