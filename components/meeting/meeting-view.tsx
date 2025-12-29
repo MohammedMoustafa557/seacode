@@ -1,5 +1,4 @@
 "use client";
-
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -21,7 +20,7 @@ interface LiveSession {
   instructor_id: string;
 }
 
-export function MeetingView() {
+export default function MeetingPage() { // تأكد من اسم المكون كما في ملفك
   const params = useParams();
   const { user, isLoading: isAuthLoading } = useAuth();
   const id = params.id as string;
@@ -32,113 +31,119 @@ export function MeetingView() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (isAuthLoading || !user || !id) return;
+    if (isAuthLoading || !user?.id || !id) return;
+    if (livekitToken) return;
+
+    let isActive = true;
 
     const fetchAndVerifySession = async () => {
       setLoading(true);
       setError(null);
 
-      // 1. Fetch the session details
-      const { data: sessionData, error: sessionError } = await supabase
-        .from("live_sessions")
-        .select("id, title, course_id, instructor_id")
-        .eq("id", id)
-        .single();
-
-      if (sessionError || !sessionData) {
-        setError("Session not found or an error occurred.");
-        setLoading(false);
-        return;
-      }
-
-      // 2. Verify user is either the instructor or an enrolled student
-      const isInstructor = sessionData.instructor_id === user.id;
-
-      if (!isInstructor) {
-        const { data: enrollment, error: enrollError } = await supabase
-          .from("enrollments")
-          .select("id")
-          .eq("user_id", user.id)
-          .eq("course_id", sessionData.course_id)
-          .single();
-
-        if (enrollError || !enrollment) {
-          setError(
-            "Access Denied. You are not authorized to join this session."
-          );
-          setLoading(false);
-          return;
-        }
-      }
-
-      // 3. If all checks pass, set the session
-      setSession(sessionData);
-
-      // 4. Fetch LiveKit token from our API route
       try {
-        const resp = await fetch(
-          `/api/livekit?room=${sessionData.id}&username=${
-            user.user_metadata?.full_name || user.email
-          }&isInstructor=${isInstructor}`
-        );
-        if (!resp.ok) {
-          const errorBody = await resp.text();
-          throw new Error(
-            `Failed to fetch token: ${resp.statusText}`
-          );
-        }
-        const data = await resp.json();
-        setLivekitToken(data.token);
-      } catch (e: any) {
-        console.error(e);
-        setError(`Could not connect to the live session. ${e.message}`);
-      }
+        // ... (نفس منطق الجلب والتحقق الخاص بك) ...
+        const { data: sessionData, error: sessionError } = await supabase
+            .from("live_sessions")
+            .select("id, title, course_id, instructor_id")
+            .eq("id", id)
+            .single();
 
-      setLoading(false);
+        if (!isActive) return;
+
+        if (sessionError || !sessionData) {
+          throw new Error("Session not found.");
+        }
+
+        const isInstructor = sessionData.instructor_id === user.id;
+
+        if (!isInstructor) {
+          const { data: enrollment, error: enrollError } = await supabase
+              .from("enrollments")
+              .select("id")
+              .eq("user_id", user.id)
+              .eq("course_id", sessionData.course_id)
+              .single();
+
+          if (!isActive) return;
+          if (enrollError || !enrollment) throw new Error("Access Denied.");
+        }
+
+        // Fetch Token
+        const resp = await fetch(
+            `/api/livekit?room=${sessionData.id}&username=${
+                user.user_metadata?.full_name || user.email
+            }&isInstructor=${isInstructor}`
+        );
+
+        if (!isActive) return;
+        if (!resp.ok) throw new Error("Failed to fetch token");
+
+        const data = await resp.json();
+
+        setSession(sessionData);
+        setLivekitToken(data.token);
+
+      } catch (e: any) {
+        if (!isActive) return;
+        console.error(e);
+        setError(e.message || "Error connecting.");
+      } finally {
+        if (isActive) setLoading(false);
+      }
     };
 
     fetchAndVerifySession();
-  }, [id, user, isAuthLoading]);
+
+    return () => { isActive = false; };
+  }, [id, user?.id, isAuthLoading, livekitToken]);
+
+  // ---------------------------------------------------------
+  // ✅ التصحيح: التعامل مع حالات التحميل والخطأ هنا مباشرة
+  // بدلاً من استخدام دالة renderContent داخلية
+  // ---------------------------------------------------------
 
   if (loading || isAuthLoading) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        <p className="text-muted-foreground">Preparing Live Session...</p>
-      </div>
+        <div className="flex h-[calc(100vh-4rem)] flex-col items-center justify-center gap-4 bg-background">
+          <Loader2 className="h-10 w-10 animate-spin text-primary" />
+          <p className="text-muted-foreground animate-pulse">Preparing Live Session...</p>
+        </div>
     );
   }
 
   if (error) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 text-destructive">
-        <AlertTriangle className="h-8 w-8" />
-        <p className="text-center">{error}</p>
-      </div>
+        <div className="flex h-[calc(100vh-4rem)] flex-col items-center justify-center gap-4 text-destructive bg-background">
+          <div className="p-4 bg-destructive/10 rounded-full">
+            <AlertTriangle className="h-10 w-10" />
+          </div>
+          <p className="text-center font-medium text-lg">{error}</p>
+        </div>
     );
   }
 
   if (!session || !livekitToken) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 text-destructive">
-        <AlertTriangle className="h-8 w-8" />
-        <p>Could not load session details.</p>
-      </div>
-    );
+    return null;
   }
 
+  // ✅ العرض النهائي مباشرة في الـ return الرئيسي
   return (
-    <div className="h-[calc(100vh-4rem)] w-full" data-lk-theme="default">
-      <LiveKitRoom
-        video={true}
-        audio={true}
-        token={livekitToken}
-        serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
-        data-lk-theme="default"
-        style={{ height: "100%" }}
-      >
-        <VideoConference chatMessageFormatter={formatChatMessageLinks} />
-      </LiveKitRoom>
-    </div>
+      <div className="w-full h-[calc(100vh-3.5rem)] bg-background p-2 md:p-4 lg:p-6 flex flex-col">
+        <div
+            className="relative flex-1 w-full overflow-hidden rounded-2xl border border-border bg-zinc-950 shadow-xl ring-1 ring-white/5"
+            data-lk-theme="default"
+        >
+          <LiveKitRoom
+              video={true}
+              audio={true}
+              token={livekitToken}
+              serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
+              data-lk-theme="default"
+              style={{ height: "100%" }}
+          >
+            <VideoConference chatMessageFormatter={formatChatMessageLinks} />
+          </LiveKitRoom>
+        </div>
+      </div>
   );
 }

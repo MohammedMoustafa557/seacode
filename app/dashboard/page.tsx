@@ -10,11 +10,13 @@ import { ActiveCourses } from "@/components/dashboard/active-courses";
 import { Leaderboard } from "@/components/dashboard/leaderboard";
 import { UpcomingLiveSessionCard } from "@/components/dashboard/upcoming-live-session-card";
 
+// ✅ استيراد الروبوت العائم
+import { FloatingAITutor } from "@/components/dashboard/floating-ai-tutor";
+
 export default async function DashboardPage() {
-  // 1. بدلاً من useAuth، نستخدم Supabase Server Client
   const supabase = await createClient();
 
-  // 2. التحقق من المستخدم
+  // 1. جلب المستخدم
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -23,35 +25,52 @@ export default async function DashboardPage() {
     redirect("/login");
   }
 
-  // 3. (اختياري) جلب البروفايل لو DashboardHero محتاج الاسم والصورة
+  // 2. جلب البروفايل
   const { data: profile } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", user.id)
-    .single();
+      .from("profiles")
+      .select("*")
+      .eq("id", user.id)
+      .single();
 
-  // دمج بيانات المستخدم مع البروفايل لتمريرها للـ Hero (لضمان وجود الاسم)
-  const userData = { ...user, ...profile };
+  // 3. ✅ الحل هنا: دمج ذكي للبيانات عشان الصورة متضيعش
+  // بنشوف الصورة في البروفايل الأول، لو مش موجودة بناخد اللي في user_metadata
+  const safeAvatar = profile?.avatar_url || user.user_metadata?.avatar_url || user.user_metadata?.picture;
+
+  const userData = {
+    ...user,      // بيانات الأوس (Auth)
+    ...profile,   // بيانات البروفايل (ممكن تغطي على الأوس)
+
+    // 👇 هنا بنجبره يستخدم الصورة الصح حتى لو البروفايل باعتها فاضية
+    avatar_url: safeAvatar,
+
+    // وبنعمل نفس الكلام للاسم بالمرة
+    full_name: profile?.full_name || user.user_metadata?.full_name || user.user_metadata?.name
+  };
 
   return (
-    <AppShell>
-      <div className="space-y-6">
-        {/* تمرير البيانات للمكونات */}
-        <DashboardHero user={userData as any} /> 
-        
-        <StatsCards userId={user.id} />
-        
-        <div className="grid gap-6 lg:grid-cols-3">
-          <div className="lg:col-span-2 space-y-6">
-            <RoadmapWidget userId={user.id} />
-            <ActiveCourses userId={user.id} />
-          </div>
-          <div className="space-y-6">
-            <UpcomingLiveSessionCard />
-            <Leaderboard />
+      <AppShell user={userData}>
+        <div className="space-y-6 relative">
+
+          {/* نمرر userData المعدل والمضمون */}
+          <DashboardHero user={userData as any} />
+
+          <StatsCards userId={user.id} />
+
+          <div className="grid gap-6 lg:grid-cols-3">
+            <div className="lg:col-span-2 space-y-6">
+              <RoadmapWidget userId={user.id} />
+              <ActiveCourses userId={user.id} />
+            </div>
+            <div className="space-y-6">
+              <UpcomingLiveSessionCard />
+              <Leaderboard />
+            </div>
           </div>
         </div>
-      </div>
-    </AppShell>
+
+        {/* الروبوت العائم */}
+        <FloatingAITutor />
+
+      </AppShell>
   );
 }

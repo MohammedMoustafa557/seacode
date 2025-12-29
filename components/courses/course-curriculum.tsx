@@ -2,107 +2,106 @@
 
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Badge } from "@/components/ui/badge"
-import { CheckCircle2, Circle, PlayCircle, FileQuestion, Code2, FolderKanban } from "lucide-react"
-import Link from "next/link"
+import { CheckCircle2, Lock, PlayCircle, FileQuestion, Code2, FolderKanban } from "lucide-react"
+import { cn } from "@/lib/utils" // تأكد أنك تستدعي هذه الدالة لدمج الكلاسات
 
+// --- Interfaces ---
 interface Lesson {
-  title: string
-  duration: string
-  completed: boolean
-  type: "video" | "quiz" | "practice" | "project"
+    id: string
+    title: string
+    duration: string
+    isFree: boolean
+    completed?: boolean
+    isLocked?: boolean
+    type?: "video" | "quiz" | "practice" | "project"
 }
 
 interface Module {
-  title: string
-  lessons: Lesson[]
+    title: string
+    lessons: Lesson[]
 }
 
 interface CourseCurriculumProps {
-  modules: Module[]
+    modules: Module[]
 }
 
 const lessonIcons = {
-  video: PlayCircle,
-  quiz: FileQuestion,
-  practice: Code2,
-  project: FolderKanban,
+    video: PlayCircle,
+    quiz: FileQuestion,
+    practice: Code2,
+    project: FolderKanban,
 }
 
 export function CourseCurriculum({ modules }: CourseCurriculumProps) {
-  const getModuleProgress = (lessons: Lesson[]) => {
-    const completed = lessons.filter((l) => l.completed).length
-    return Math.round((completed / lessons.length) * 100)
-  }
+    return (
+        // استخدمنا Accordion بدل الـ divs العادية عشان القوائم تفتح وتقفل
+        <Accordion
+            type="multiple"
+            className="w-full bg-card rounded-xl border border-border overflow-hidden"
+            defaultValue={modules.map((_, i) => `item-${i}`)}
+        >
+            {modules.map((module, i) => (
+                <AccordionItem key={i} value={`item-${i}`} className="border-b border-border last:border-0">
 
-  return (
-    <div className="rounded-xl border border-border/50 bg-card/50 p-6">
-      <h2 className="text-lg font-semibold text-foreground">Course Curriculum</h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        {modules.length} modules, {modules.reduce((acc, m) => acc + m.lessons.length, 0)} lessons
-      </p>
+                    {/* رأس الموديول */}
+                    <AccordionTrigger className="px-6 py-4 hover:bg-muted/50 hover:no-underline transition-all">
+                        <span className="font-semibold text-foreground text-left text-base">
+                            {module.title}
+                        </span>
+                    </AccordionTrigger>
 
-      <Accordion type="multiple" defaultValue={["module-2"]} className="mt-4">
-        {modules.map((module, moduleIndex) => {
-          const progress = getModuleProgress(module.lessons)
-          return (
-            <AccordionItem key={moduleIndex} value={`module-${moduleIndex}`} className="border-border/50">
-              <AccordionTrigger className="hover:no-underline">
-                <div className="flex flex-1 items-center justify-between pr-4">
-                  <div className="flex items-center gap-3">
-                    <div
-                      className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-medium ${
-                        progress === 100
-                          ? "bg-chart-3/20 text-chart-3"
-                          : progress > 0
-                            ? "bg-primary/20 text-primary"
-                            : "bg-muted text-muted-foreground"
-                      }`}
-                    >
-                      {moduleIndex + 1}
-                    </div>
-                    <span className="font-medium text-foreground">{module.title}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground">{module.lessons.length} lessons</span>
-                    {progress === 100 && (
-                      <Badge variant="outline" className="bg-chart-3/10 text-chart-3 border-chart-3/30">
-                        Complete
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-              </AccordionTrigger>
-              <AccordionContent>
-                <div className="ml-11 space-y-1 pt-2">
-                  {module.lessons.map((lesson, lessonIndex) => {
-                    const Icon = lessonIcons[lesson.type]
-                    return (
-                      <Link
-                        key={lessonIndex}
-                        href={`/classroom/javascript-essentials?lesson=${moduleIndex}-${lessonIndex}`}
-                        className="flex items-center justify-between rounded-lg p-2.5 transition-colors hover:bg-secondary"
-                      >
-                        <div className="flex items-center gap-3">
-                          {lesson.completed ? (
-                            <CheckCircle2 className="h-4 w-4 text-chart-3" />
-                          ) : (
-                            <Circle className="h-4 w-4 text-muted-foreground" />
-                          )}
-                          <Icon className="h-4 w-4 text-muted-foreground" />
-                          <span className={`text-sm ${lesson.completed ? "text-muted-foreground" : "text-foreground"}`}>
-                            {lesson.title}
-                          </span>
+                    {/* قائمة الدروس */}
+                    <AccordionContent className="p-0 bg-card">
+                        <div className="flex flex-col divide-y divide-border">
+                            {module.lessons.map((lesson) => {
+                                // تحديد الأيقونة المناسبة
+                                const Icon = lessonIcons[lesson.type || "video"] || PlayCircle
+
+                                return (
+                                    <div
+                                        key={lesson.id}
+                                        className={cn(
+                                            "flex items-center justify-between px-6 py-4 transition-colors",
+                                            // تغيير الخلفية عند الوقوف عليها فقط إذا لم يكن الدرس مقفولاً
+                                            lesson.isLocked
+                                                ? "opacity-60 cursor-not-allowed bg-muted/20"
+                                                : "hover:bg-accent/50 cursor-pointer"
+                                        )}
+                                    >
+                                        {/* الجزء الأيمن: الأيقونة والعنوان */}
+                                        <div className="flex items-center gap-3.5">
+                                            {lesson.completed ? (
+                                                <CheckCircle2 className="w-5 h-5 text-green-500 shrink-0" />
+                                            ) : lesson.isLocked ? (
+                                                <Lock className="w-4 h-4 text-muted-foreground shrink-0" />
+                                            ) : (
+                                                <Icon className="w-5 h-5 text-primary shrink-0" />
+                                            )}
+
+                                            <span className={cn(
+                                                "text-sm font-medium",
+                                                lesson.completed ? "text-muted-foreground line-through decoration-border" : "text-foreground"
+                                            )}>
+                                                {lesson.title}
+                                            </span>
+                                        </div>
+
+                                        {/* الجزء الأيسر: المدة والبادج */}
+                                        <div className="flex items-center gap-3 text-xs text-muted-foreground shrink-0 pl-4">
+                                            {lesson.isFree && (
+                                                <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-500/20 hover:bg-green-500/20">
+                                                    Free
+                                                </Badge>
+                                            )}
+                                            <span>{lesson.duration}</span>
+                                        </div>
+                                    </div>
+                                )
+                            })}
                         </div>
-                        <span className="text-xs text-muted-foreground">{lesson.duration}</span>
-                      </Link>
-                    )
-                  })}
-                </div>
-              </AccordionContent>
-            </AccordionItem>
-          )
-        })}
-      </Accordion>
-    </div>
-  )
+                    </AccordionContent>
+                </AccordionItem>
+            ))}
+        </Accordion>
+    )
 }

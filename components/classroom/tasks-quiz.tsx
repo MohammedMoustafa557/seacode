@@ -1,193 +1,216 @@
-"use client"
+"use client";
 
-import { useEffect, useState } from "react"
-import { supabase } from "@/lib/supabase" // استيراد Supabase
-import { CheckCircle2, Circle, AlertCircle, Loader2 } from "lucide-react" // إضافة أيقونة التحميل
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { Label } from "@/components/ui/label"
-import { Badge } from "@/components/ui/badge"
-import { useToast } from "@/hooks/use-toast" // لإظهار رسائل الخطأ
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
+import { Loader2, CheckCircle2, XCircle, RefreshCcw } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { Textarea } from "@/components/ui/textarea";
 
-// واجهة لبيانات الاختبار
-interface QuizData {
-  question: string
-  options: { id: string; text: string }[]
-  correct: string
+interface Option {
+  id: string;
+  text: string;
 }
 
-// قائمة المهام (يمكن تعديلها لاحقًا لتكون ديناميكية)
-const tasks = [
-  { id: 1, title: "Complete the pre-class quiz", completed: true },
-  { id: 2, title: "Watch the DOM Manipulation video", completed: true },
-  { id: 3, title: "Complete the code exercise", completed: false },
-  { id: 4, title: "Submit your assignment", completed: false },
-]
+interface Question {
+  id: string;
+  question_text: string;
+  question_type: 'multiple_choice' | 'text' | 'code' | 'file_upload';
+  options: Option[] | string; // قد تأتي كـ JSON أو نص
+  correct_answer: string;
+  sort_order: number;
+}
 
-// سيستقبل المكون الآن `lessonId` لجلب الاختبار المناسب
 export function TasksQuiz({ lessonId }: { lessonId: string }) {
-  const [quizData, setQuizData] = useState<QuizData | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  
-  const [selectedAnswer, setSelectedAnswer] = useState("")
-  const [quizSubmitted, setQuizSubmitted] = useState(false)
-  const { toast } = useToast()
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [submitted, setSubmitted] = useState(false);
+  const [score, setScore] = useState(0);
+  const { toast } = useToast();
 
-  // Hook لجلب بيانات الاختبار من قاعدة البيانات عند تحميل المكون
   useEffect(() => {
-    const fetchQuiz = async () => {
-      if (!lessonId) {
-        setError("Lesson ID is not provided.")
-        setLoading(false)
-        return
-      }
-
+    async function fetchQuestions() {
       try {
-        setLoading(true)
-        const { data, error: dbError } = await supabase
-          .from('lessons')
-          .select('quiz_question, quiz_options, quiz_correct_answer')
-          .eq('id', lessonId)
-          .single()
+        setLoading(true);
+        console.log("Fetching questions for lesson:", lessonId);
 
-        if (dbError) throw dbError
+        const { data, error } = await supabase
+            .from("quiz_questions")
+            .select("*")
+            .eq("lesson_id", lessonId)
+            .order("sort_order", { ascending: true });
 
-        // التحقق من وجود بيانات الاختبار في الدرس
-        if (data && data.quiz_question && data.quiz_options && data.quiz_correct_answer) {
-          setQuizData({
-            question: data.quiz_question,
-            options: data.quiz_options,
-            correct: data.quiz_correct_answer,
-          })
-        } else {
-          setQuizData(null) // لا يوجد اختبار لهذا الدرس
+        if (error) {
+          console.error("Error fetching quiz:", error);
+          throw error;
         }
-      } catch (err: any) {
-        setError("Failed to load quiz data.")
-        toast({
-          variant: "destructive",
-          title: "Error loading quiz",
-          description: err.message,
-        })
+
+        console.log("Raw Questions Data:", data);
+
+        if (data) {
+          // تصحيح هيكل البيانات (لضمان أن options مصفوفة دائماً)
+          const formattedQuestions = data.map((q: any) => ({
+            ...q,
+            options: typeof q.options === 'string' ? JSON.parse(q.options) : q.options
+          }));
+          setQuestions(formattedQuestions);
+        }
+      } catch (error) {
+        console.error("Failed to load questions:", error);
       } finally {
-        setLoading(false)
+        setLoading(false);
       }
     }
 
-    fetchQuiz()
-  }, [lessonId, toast])
+    fetchQuestions();
+  }, [lessonId]);
 
-  const isCorrect = selectedAnswer === quizData?.correct
+  const handleAnswerChange = (questionId: string, value: string) => {
+    setAnswers((prev) => ({ ...prev, [questionId]: value }));
+  };
 
-  // عرض مؤشر التحميل
+  const handleSubmit = () => {
+    let calculatedScore = 0;
+    let totalScore = 0;
+
+    questions.forEach((q) => {
+      // حساب الدرجات للأسئلة الاختيارية فقط حالياً
+      if (q.question_type === 'multiple_choice' || !q.question_type) {
+        totalScore++;
+        if (answers[q.id] === q.correct_answer) {
+          calculatedScore++;
+        }
+      }
+    });
+
+    setScore(calculatedScore);
+    setSubmitted(true);
+
+    if (calculatedScore === totalScore && totalScore > 0) {
+      toast({
+        title: "Perfect Score! 🎉",
+        description: "You answered all questions correctly.",
+        className: "bg-green-500 text-white border-none",
+      });
+    } else {
+      toast({
+        title: "Quiz Completed",
+        description: `You scored ${calculatedScore} out of ${totalScore}.`,
+      });
+    }
+  };
+
+  const handleRetry = () => {
+    setAnswers({});
+    setSubmitted(false);
+    setScore(0);
+  };
+
   if (loading) {
     return (
-      <div className="flex justify-center items-center p-8">
-        <Loader2 className="h-8 w-8 animate-spin" />
-      </div>
-    )
+        <div className="flex justify-center p-8">
+          <Loader2 className="w-6 h-6 animate-spin text-primary" />
+        </div>
+    );
   }
 
-  // عرض رسالة خطأ
-  if (error) {
+  if (questions.length === 0) {
     return (
-      <Card className="m-4">
-        <CardContent className="p-6">
-          <p className="text-center text-destructive">{error}</p>
-        </CardContent>
-      </Card>
-    )
+        <div className="text-center p-6 border border-dashed rounded-lg text-muted-foreground">
+          <p>No questions found for this quiz.</p>
+          <p className="text-xs mt-2 text-red-400">(Debug: Check DB Lesson ID matching)</p>
+        </div>
+    );
   }
 
   return (
-    <div className="space-y-6 p-4">
-      {/* Task checklist */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">Lesson Tasks</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-3">
-            {tasks.map((task) => (
-              <div key={task.id} className="flex items-center gap-3">
-                {task.completed ? (
-                  <CheckCircle2 className="h-5 w-5 text-green-500" />
-                ) : (
-                  <Circle className="h-5 w-5 text-muted-foreground" />
+      <div className="space-y-8 animate-in fade-in duration-500">
+        {questions.map((q, index) => (
+            <Card key={q.id} className="p-6 border-l-4 border-l-primary/50">
+              <div className="space-y-4">
+                <h3 className="font-semibold text-lg flex items-start gap-2">
+              <span className="text-muted-foreground text-base mt-0.5">
+                {index + 1}.
+              </span>
+                  {q.question_text}
+                </h3>
+
+                {/* عرض حسب نوع السؤال */}
+                {(!q.question_type || q.question_type === 'multiple_choice') && Array.isArray(q.options) && (
+                    <RadioGroup
+                        value={answers[q.id]}
+                        onValueChange={(val) => !submitted && handleAnswerChange(q.id, val)}
+                        className="space-y-3 mt-4"
+                    >
+                      {q.options.map((opt) => {
+                        const isSelected = answers[q.id] === opt.id;
+                        const isCorrect = q.correct_answer === opt.id;
+                        const showResult = submitted;
+
+                        let itemClass = "flex items-center space-x-3 p-3 rounded-lg border transition-all ";
+
+                        if (showResult) {
+                          if (isCorrect) itemClass += "bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-800";
+                          else if (isSelected && !isCorrect) itemClass += "bg-red-50 border-red-200 dark:bg-red-900/20 dark:border-red-800";
+                          else itemClass += "opacity-50";
+                        } else {
+                          itemClass += isSelected ? "border-primary bg-primary/5" : "hover:bg-accent";
+                        }
+
+                        return (
+                            <div key={opt.id} className={itemClass}>
+                              <RadioGroupItem value={opt.id} id={`${q.id}-${opt.id}`} disabled={submitted} />
+                              <Label
+                                  htmlFor={`${q.id}-${opt.id}`}
+                                  className="flex-1 cursor-pointer font-normal"
+                              >
+                                {opt.text}
+                              </Label>
+                              {showResult && isCorrect && <CheckCircle2 className="w-5 h-5 text-green-600" />}
+                              {showResult && isSelected && !isCorrect && <XCircle className="w-5 h-5 text-red-500" />}
+                            </div>
+                        );
+                      })}
+                    </RadioGroup>
                 )}
-                <span
-                  className={`text-sm ${task.completed ? "text-muted-foreground line-through" : "text-foreground"}`}
-                >
-                  {task.title}
-                </span>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
 
-      {/* Pre-class quiz - يتم عرضه فقط في حال وجود بيانات */}
-      {quizData ? (
-        <Card>
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-base">Pre-Class Quiz</CardTitle>
-              <Badge variant={quizSubmitted && isCorrect ? "default" : "secondary"}>
-                {quizSubmitted ? (isCorrect ? "Passed" : "Try Again") : "Required"}
-              </Badge>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <p className="mb-4 text-sm text-foreground">{quizData.question}</p>
-            <RadioGroup value={selectedAnswer} onValueChange={setSelectedAnswer} disabled={quizSubmitted && isCorrect}>
-              {quizData.options.map((option) => (
-                <div
-                  key={option.id}
-                  className={`flex items-center space-x-3 rounded-lg border p-3 transition-colors ${
-                    quizSubmitted
-                      ? option.id === quizData.correct
-                        ? "border-green-500 bg-green-500/10"
-                        : selectedAnswer === option.id
-                          ? "border-destructive bg-destructive/10"
-                          : "border-border"
-                      : selectedAnswer === option.id
-                        ? "border-primary bg-primary/10"
-                        : "border-border hover:bg-secondary"
-                  }`}
-                >
-                  <RadioGroupItem value={option.id} id={option.id} />
-                  <Label htmlFor={option.id} className="flex-1 cursor-pointer text-sm">
-                    {option.text}
-                  </Label>
+                {q.question_type === 'text' && (
+                    <div className="space-y-2">
+                      <Textarea
+                          placeholder="Type your answer here..."
+                          value={answers[q.id] || ''}
+                          onChange={(e) => handleAnswerChange(q.id, e.target.value)}
+                          disabled={submitted}
+                      />
+                      {submitted && <p className="text-xs text-muted-foreground">Self-assessment required for text answers.</p>}
+                    </div>
+                )}
+
+                {/* أنواع أخرى يمكن إضافتها هنا */}
+              </div>
+            </Card>
+        ))}
+
+        <div className="flex items-center justify-between pt-4 border-t">
+          {submitted ? (
+              <div className="flex items-center gap-4">
+                <div className="text-lg font-bold">
+                  Score: <span className={score === questions.length ? "text-green-600" : "text-primary"}>{score}/{questions.filter(q => q.question_type === 'multiple_choice' || !q.question_type).length}</span>
                 </div>
-              ))}
-            </RadioGroup>
-
-            {quizSubmitted && !isCorrect && (
-              <div className="mt-4 flex items-center gap-2 text-sm text-destructive">
-                <AlertCircle className="h-4 w-4" />
-                <span>Incorrect answer. Try again!</span>
+                <Button variant="outline" onClick={handleRetry} className="gap-2">
+                  <RefreshCcw className="w-4 h-4" /> Retry Quiz
+                </Button>
               </div>
-            )}
-
-            <Button
-              className="mt-4 w-full"
-              onClick={() => setQuizSubmitted(true)}
-              disabled={!selectedAnswer || (quizSubmitted && isCorrect)}
-            >
-              {quizSubmitted && isCorrect ? "Quiz Completed" : "Submit Answer"}
-            </Button>
-          </CardContent>
-        </Card>
-      ) : (
-        <Card>
-          <CardContent className="p-6">
-            <p className="text-center text-muted-foreground">No quiz available for this lesson.</p>
-          </CardContent>
-        </Card>
-      )}
-    </div>
-  )
+          ) : (
+              <Button onClick={handleSubmit} className="w-full sm:w-auto px-8" disabled={Object.keys(answers).length < questions.length}>
+                Submit Answers
+              </Button>
+          )}
+        </div>
+      </div>
+  );
 }

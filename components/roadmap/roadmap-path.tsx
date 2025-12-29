@@ -49,10 +49,8 @@ export function RoadmapPath() {
     const fetchRoadmapData = async () => {
       setLoading(true);
       try {
-        const { data, error } = await supabase.rpc("get_roadmap_for_user", {
-          p_user_id: user.id,
-        });
-
+        const { data, error } = await supabase
+            .rpc("get_roadmap_for_user");
         if (error) throw error;
         setRoadmapNodes(data || []);
       } catch (error: any) {

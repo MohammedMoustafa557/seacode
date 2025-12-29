@@ -194,7 +194,7 @@ export function RegisterForm() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="student">Student - I want to learn coding</SelectItem>
-              <SelectItem value="instructor">Instructor - I want to teach</SelectItem>
+              {/*<SelectItem value="instructor">Instructor - I want to teach</SelectItem>*/}
               <SelectItem value="parent">Parent - Track my child&apos;s progress</SelectItem>
             </SelectContent>
           </Select>

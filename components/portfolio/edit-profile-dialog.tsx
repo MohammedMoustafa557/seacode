@@ -15,7 +15,7 @@ export function EditProfileDialog({ profile }: { profile: any }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="ghost" size="icon" className="absolute top-4 right-4 hover:bg-white/20 text-white z-10">
+        <Button variant="ghost" size="icon" className="hover:bg-white/20 text-white z-10">
           <Pencil className="h-4 w-4" />
         </Button>
       </DialogTrigger>

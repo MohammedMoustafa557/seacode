@@ -1,41 +1,49 @@
-"use client"
+"use client";
 
-import { useEffect, useState } from "react"
-import { supabase } from "@/lib/supabase"
-import { Loader2, Plus, Edit, Video, FileText, CheckCircle, Save, UploadCloud, Link as LinkIcon, AlertCircle, X, Trash2 } from "lucide-react"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
-import { useToast } from "@/hooks/use-toast"
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog" 
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Badge } from "@/components/ui/badge"
-import { Checkbox } from "@/components/ui/checkbox"
-import { useAuth } from "@/contexts/auth-context" 
-import { Progress } from "@/components/ui/progress"
-import { ScrollArea } from "@/components/ui/scroll-area"
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
+import { DragDropContext, Droppable, Draggable, DropResult } from "@hello-pangea/dnd";
+import { Loader2, Plus, Edit, Video, FileText, CheckCircle2, Save, UploadCloud, Link as LinkIcon, AlertCircle, X, Trash2, GripVertical, ListChecks, Trophy } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { useAuth } from "@/contexts/auth-context";
+import { Progress } from "@/components/ui/progress";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
-// تعريف واجهات البيانات (Interfaces)
+// --- Interfaces ---
 interface QuizOption {
     id: string;
     text: string;
 }
 
+interface QuizQuestion {
+    id?: string;
+    question_text: string;
+    question_type?: 'multiple_choice' | 'text' | 'code' | 'file_upload';
+    options: QuizOption[];
+    correct_answer: string;
+}
+
 interface Lesson {
-    id?: string
-    title: string
-    type: 'video' | 'article' | 'quiz' | 'assignment'
-    content_url?: string | null // رابط الفيديو (Bunny)
-    pdf_url?: string | null     // رابط PDF (Supabase)
+    id?: string;
+    title: string;
+    type: 'video' | 'article' | 'quiz' | 'assignment' | 'final_exam'
+    content_url?: string | null
+    pdf_url?: string | null
     has_quiz?: boolean
     has_assignment?: boolean
     quiz_question?: string | null
     quiz_options?: QuizOption[] | null
     quiz_correct_answer?: string | null
-    assignment_description?: string | null 
+    questions?: QuizQuestion[]
+    assignment_description?: string | null
     sort_order: number
     duration?: number
 }
@@ -65,12 +73,13 @@ export function CourseBuilder({ courseId }: { courseId: string }) {
     const [moduleTitle, setModuleTitle] = useState("")
     const [isSavingCourseInfo, setIsSavingCourseInfo] = useState(false)
     const [courseInfoForm, setCourseInfoForm] = useState({ title: "", description: "", price: "", discount_price: "", level: "", category: "" })
-    
+
     const [editingLesson, setEditingLesson] = useState<{ lesson: Lesson | null, moduleId: string } | null>(null)
 
     // جلب بيانات الكورس
     const fetchCourseData = async () => {
         try {
+            console.log("Fetching course data for:", courseId);
             const { data, error } = await supabase
                 .from('courses')
                 .select(`
@@ -90,11 +99,27 @@ export function CourseBuilder({ courseId }: { courseId: string }) {
 
             if (error) throw error
             if (data) {
-                // ترتيب الموديولات والدروس
-                const sortedModules = (data.modules as Module[]).sort((a, b) => a.sort_order - b.sort_order)
-                sortedModules.forEach(mod => mod.lessons.sort((a, b) => a.sort_order - b.sort_order))
-                
-                setCourse({ ...data, modules: sortedModules })
+                const modules = data.modules as Module[];
+                modules.sort((a, b) => a.sort_order - b.sort_order);
+
+                for (const mod of modules) {
+                    mod.lessons.sort((a, b) => a.sort_order - b.sort_order);
+                    for (const lesson of mod.lessons) {
+                        // جلب الأسئلة إذا كان الدرس اختبار
+                        if (lesson.type === 'quiz' || lesson.type === 'final_exam') {
+                            const { data: qData, error: qError } = await supabase
+                                .from('quiz_questions')
+                                .select('*')
+                                .eq('lesson_id', lesson.id)
+                                .order('sort_order');
+
+                            if (qError) console.error("Error fetching questions:", qError);
+                            lesson.questions = qData || [];
+                        }
+                    }
+                }
+
+                setCourse({ ...data, modules: modules })
                 setCourseInfoForm({
                     title: data.title,
                     description: data.description,
@@ -105,6 +130,7 @@ export function CourseBuilder({ courseId }: { courseId: string }) {
                 })
             }
         } catch (error: any) {
+            console.error("Fetch Error:", error);
             toast({ variant: "destructive", title: "Error", description: `Failed to load course: ${error.message}` })
         } finally {
             setLoading(false)
@@ -113,207 +139,292 @@ export function CourseBuilder({ courseId }: { courseId: string }) {
 
     useEffect(() => { fetchCourseData() }, [courseId])
 
+    const handleDeleteLesson = async (lessonId: string) => {
+        if (!confirm("Are you sure you want to delete this lesson?")) return;
+        try {
+            const { error } = await supabase.from('lessons').delete().eq('id', lessonId);
+            if (error) throw error;
+            if (course) {
+                const updatedModules = course.modules.map(mod => ({
+                    ...mod,
+                    lessons: mod.lessons.filter(l => l.id !== lessonId)
+                }));
+                setCourse({ ...course, modules: updatedModules });
+            }
+            toast({ title: "Deleted", description: "Lesson removed successfully." });
+        } catch (error: any) {
+            toast({ variant: "destructive", title: "Error", description: error.message });
+        }
+    };
 
-    // إضافة موديول جديد
+    const onDragEnd = async (result: DropResult) => {
+        if (!result.destination || !course) return;
+        const { source, destination, type } = result;
+
+        if (type === 'MODULE') {
+            const newModules = Array.from(course.modules);
+            const [removed] = newModules.splice(source.index, 1);
+            newModules.splice(destination.index, 0, removed);
+
+            const updatedModules = newModules.map((m, index) => ({ ...m, sort_order: index + 1 }));
+            setCourse({ ...course, modules: updatedModules });
+
+            for (const mod of updatedModules) {
+                if (mod.id) await supabase.from('modules').update({ sort_order: mod.sort_order }).eq('id', mod.id);
+            }
+        }
+
+        if (type === 'LESSON') {
+            const sourceModuleIndex = course.modules.findIndex(m => m.id === source.droppableId);
+            const destModuleIndex = course.modules.findIndex(m => m.id === destination.droppableId);
+
+            const newModules = [...course.modules];
+            const sourceLessons = [...newModules[sourceModuleIndex].lessons];
+            const [movedLesson] = sourceLessons.splice(source.index, 1);
+
+            if (sourceModuleIndex === destModuleIndex) {
+                sourceLessons.splice(destination.index, 0, movedLesson);
+                newModules[sourceModuleIndex].lessons = sourceLessons.map((l, i) => ({ ...l, sort_order: i + 1 }));
+            } else {
+                const destLessons = [...newModules[destModuleIndex].lessons];
+                destLessons.splice(destination.index, 0, movedLesson);
+                newModules[sourceModuleIndex].lessons = sourceLessons.map((l, i) => ({ ...l, sort_order: i + 1 }));
+                newModules[destModuleIndex].lessons = destLessons.map((l, i) => ({ ...l, sort_order: i + 1 }));
+
+                if (movedLesson.id) await supabase.from('lessons').update({ module_id: destination.droppableId }).eq('id', movedLesson.id);
+            }
+
+            setCourse({ ...course, modules: newModules });
+
+            const updates = [
+                ...newModules[sourceModuleIndex].lessons.map(l => ({ id: l.id, sort_order: l.sort_order })),
+                ...(sourceModuleIndex !== destModuleIndex ? newModules[destModuleIndex].lessons.map(l => ({ id: l.id, sort_order: l.sort_order })) : [])
+            ];
+
+            for (const u of updates) {
+                if (u.id) await supabase.from('lessons').update({ sort_order: u.sort_order }).eq('id', u.id);
+            }
+        }
+    };
+
     const handleAddModule = async () => {
         if (!moduleTitle) return
-        
         try {
             const newOrder = (course?.modules.length || 0) + 1
             const { data, error } = await supabase
                 .from('modules')
-                .insert([{
-                    course_id: courseId,
-                    title: moduleTitle,
-                    sort_order: newOrder
-                }])
+                .insert([{ course_id: courseId, title: moduleTitle, sort_order: newOrder }])
                 .select('id, title, sort_order')
                 .single()
 
             if (error) throw error
-            
-            setCourse(prev => ({
-                ...prev!,
-                modules: [...prev!.modules, { ...data, lessons: [] }]
-            }))
+            setCourse(prev => ({ ...prev!, modules: [...prev!.modules, { ...data, lessons: [] }] }))
             setModuleTitle("")
             toast({ title: "Module Added", description: "Start adding lessons." })
-
         } catch (error: any) {
-            toast({ variant: "destructive", title: "Failed to Add Module", description: error.message })
+            toast({ variant: "destructive", title: "Error", description: error.message })
         }
     }
-    
-    // حفظ الدرس (جديد أو تعديل)
+
+    // 🔥🔥🔥🔥🔥 التعديل الأهم هنا 🔥🔥🔥🔥🔥
     const handleSaveLesson = async (lessonData: Lesson, moduleId: string) => {
         if (!course) return
-        const moduleIndex = course.modules.findIndex(m => m.id === moduleId)
-        if (moduleIndex === -1) return
-
         try {
+            console.log("Saving Lesson Payload:", lessonData); // Debug Log
+
+            let savedLessonId = lessonData.id;
             const lessonPayload = {
                 title: lessonData.title,
-                content_url: lessonData.content_url,
-                pdf_url: lessonData.pdf_url,
-                has_quiz: lessonData.has_quiz,
-                has_assignment: lessonData.has_assignment,
-                quiz_question: lessonData.quiz_question, 
-                quiz_options: lessonData.quiz_options, 
-                quiz_correct_answer: lessonData.quiz_correct_answer, 
-                assignment_description: lessonData.assignment_description, 
+                content_url: lessonData.content_url || null, // Ensure null if empty
+                pdf_url: lessonData.pdf_url || null,
+                has_quiz: lessonData.type === 'quiz',
+                has_assignment: lessonData.type === 'assignment',
+                assignment_description: lessonData.assignment_description || null,
                 type: lessonData.type,
                 sort_order: lessonData.sort_order,
-                duration: lessonData.duration
+                duration: lessonData.duration || 0,
+                module_id: moduleId
             }
 
-            if (lessonData.id) {
-                const { error } = await supabase.from('lessons').update(lessonPayload).eq('id', lessonData.id)
-                if (error) throw error
+            // 1. Save Lesson Basic Info
+            if (savedLessonId) {
+                console.log("Updating existing lesson:", savedLessonId);
+                const { error } = await supabase.from('lessons').update(lessonPayload).eq('id', savedLessonId)
+                if (error) {
+                    console.error("Update Error:", error);
+                    throw error;
+                }
             } else {
-                const newOrder = course.modules[moduleIndex].lessons.length + 1
-                const { error } = await supabase
-                    .from('lessons')
-                    .insert([{ 
-                        ...lessonPayload, 
-                        module_id: moduleId,
-                        sort_order: newOrder,
-                    }])
-                if (error) throw error
+                console.log("Inserting new lesson...");
+                const { data, error } = await supabase.from('lessons').insert([lessonPayload]).select().single()
+                if (error) {
+                    console.error("Insert Error:", error);
+                    throw error;
+                }
+                savedLessonId = data.id
+                console.log("New Lesson ID:", savedLessonId);
             }
 
-            await fetchCourseData() 
+            // 2. Handle Quiz Questions
+            if ((lessonData.type === 'quiz' || lessonData.type === 'final_exam') && lessonData.questions) {
+                console.log("Handling Quiz Questions for lesson:", savedLessonId);
+
+                // First delete old questions
+                const { error: deleteError } = await supabase.from('quiz_questions').delete().eq('lesson_id', savedLessonId);
+                if (deleteError) {
+                    console.error("Delete Questions Error:", deleteError);
+                    throw deleteError;
+                }
+
+                if (lessonData.questions.length > 0) {
+                    const questionsPayload = lessonData.questions.map((q, idx) => ({
+                        lesson_id: savedLessonId,
+                        question_text: q.question_text,
+                        question_type: q.question_type || 'multiple_choice',
+                        options: q.options, // تأكد ان الداتا بيز نوع العمود jsonb
+                        correct_answer: q.correct_answer,
+                        sort_order: idx + 1
+                    }));
+
+                    console.log("Inserting Questions:", questionsPayload);
+                    const { error: insertQError } = await supabase.from('quiz_questions').insert(questionsPayload);
+                    if (insertQError) {
+                        console.error("Insert Questions Error:", insertQError);
+                        throw insertQError;
+                    }
+                }
+            }
+
+            await fetchCourseData() // Refresh Data
             toast({ title: "Lesson Saved", description: "Successfully updated content." })
             setEditingLesson(null)
         } catch (error: any) {
-            toast({ variant: "destructive", title: "Error", description: `Failed to save lesson: ${error.message}` })
+            console.error("FULL SAVE ERROR:", error);
+            toast({ variant: "destructive", title: "Error", description: error.message || "Failed to save lesson details." })
         }
     }
 
-    // تحديث معلومات الكورس العامة
     const handleSaveCourseInfo = async () => {
         setIsSavingCourseInfo(true)
         try {
-            const { error } = await supabase
-                .from('courses')
-                .update({
-                    title: courseInfoForm.title,
-                    description: courseInfoForm.description,
-                    price: parseFloat(courseInfoForm.price),
-                    discount_price: courseInfoForm.discount_price ? parseFloat(courseInfoForm.discount_price) : null,
-                    level: courseInfoForm.level,
-                    category: courseInfoForm.category
-                })
-                .eq('id', courseId)
-            
+            const { error } = await supabase.from('courses').update({
+                title: courseInfoForm.title,
+                description: courseInfoForm.description,
+                price: parseFloat(courseInfoForm.price),
+                discount_price: courseInfoForm.discount_price ? parseFloat(courseInfoForm.discount_price) : null,
+                level: courseInfoForm.level,
+                category: courseInfoForm.category
+            }).eq('id', courseId)
+
             if (error) throw error
-
-            toast({ title: "Course Info Updated", description: "Basic details saved." })
-            await fetchCourseData() 
-
+            toast({ title: "Saved", description: "Course info updated." })
+            await fetchCourseData()
         } catch (error: any) {
-             toast({ variant: "destructive", title: "Update Failed", description: error.message })
+            toast({ variant: "destructive", title: "Error", description: error.message })
         } finally {
             setIsSavingCourseInfo(false)
         }
     }
 
-    // حل مشكلة Hydration للـ Accordion
-    const getAccordionDefaultValue = () => {
-        const firstModuleId = course?.modules.length && course.modules[0].id ? course.modules[0].id : null;
-        return firstModuleId ? [firstModuleId] : [];
-    }
-
-
-    if (loading) return (
-        <Card className="h-96 flex items-center justify-center">
-            <Loader2 className="w-8 h-8 animate-spin text-primary" />
-        </Card>
-    )
-
+    if (loading) return <Card className="h-96 flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-primary" /></Card>
     if (!course) return <div className="text-center py-12">Course details not found.</div>
 
     return (
         <div className="grid lg:grid-cols-3 gap-6">
-            
-            {/* 1. قائمة المنهج (Curriculum) */}
             <Card className="lg:col-span-2">
                 <CardHeader>
                     <CardTitle>Course Curriculum</CardTitle>
-                    <CardDescription>Organize your content into modules and lessons.</CardDescription>
+                    <CardDescription>Drag and drop to reorder.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                    
                     <div className="flex gap-2">
-                        <Input 
-                            placeholder="New Module Title"
-                            value={moduleTitle}
-                            onChange={(e) => setModuleTitle(e.target.value)}
-                        />
-                        <Button onClick={handleAddModule} disabled={!moduleTitle}>
-                            <Plus className="w-4 h-4 mr-2" /> Add Module
-                        </Button>
+                        <Input placeholder="New Module Title" value={moduleTitle} onChange={(e) => setModuleTitle(e.target.value)} />
+                        <Button onClick={handleAddModule} disabled={!moduleTitle}><Plus className="w-4 h-4 mr-2" /> Add Module</Button>
                     </div>
 
-                    <Accordion 
-                        type="multiple" 
-                        defaultValue={getAccordionDefaultValue()} 
-                        className="w-full"
-                    >
-                        {course.modules.map((module, mIndex) => (
-                            <AccordionItem key={module.id} value={module.id!} className="border-border">
-                                <AccordionTrigger className="font-semibold text-lg hover:no-underline px-2">
-                                    <span className="text-primary mr-3">Module {mIndex + 1}:</span> {module.title}
-                                </AccordionTrigger>
-                                <AccordionContent className="p-2 space-y-3 bg-muted/20 border-t">
-                                    {module.lessons.map((lesson, lIndex) => (
-                                        <div key={lesson.id} className="flex items-center justify-between p-3 bg-card rounded-lg shadow-sm hover:bg-card/80 transition-colors">
-                                            <div className="flex items-center gap-3">
-                                                <Badge variant="secondary" className="w-6 h-6 flex items-center justify-center rounded-full shrink-0">
-                                                    {lIndex + 1}
-                                                </Badge>
-                                                <div className="flex items-center gap-2">
-                                                    {lesson.type === 'video' && <Video className="w-4 h-4 text-blue-500" />}
-                                                    {lesson.type === 'article' && <FileText className="w-4 h-4 text-green-500" />}
-                                                    {lesson.has_quiz && <Badge variant="destructive" className="h-4">Quiz</Badge>}
-                                                    {lesson.has_assignment && <Badge variant="default" className="h-4">Task</Badge>}
-                                                    
-                                                    <div>
-                                                        <p className="text-sm font-medium">{lesson.title}</p>
-                                                        <p className="text-xs text-muted-foreground">{lesson.type.toUpperCase()}</p>
+                    <DragDropContext onDragEnd={onDragEnd}>
+                        <Droppable droppableId="all-modules" type="MODULE">
+                            {(provided) => (
+                                <div {...provided.droppableProps} ref={provided.innerRef} className="space-y-4">
+                                    {course.modules.map((module, mIndex) => (
+                                        <Draggable key={module.id} draggableId={module.id!} index={mIndex}>
+                                            {(provided) => (
+                                                <div ref={provided.innerRef} {...provided.draggableProps} className="border rounded-lg overflow-hidden bg-card">
+                                                    <div className="bg-muted/30 p-3 flex items-center justify-between">
+                                                        <div className="flex items-center gap-3">
+                                                            <div {...provided.dragHandleProps} className="cursor-grab hover:text-primary">
+                                                                <GripVertical className="w-5 h-5 text-muted-foreground" />
+                                                            </div>
+                                                            <span className="font-semibold text-lg">{module.title}</span>
+                                                        </div>
+                                                        <div className="flex gap-2">
+                                                            <Button variant="outline" size="sm" onClick={() => setEditingLesson({
+                                                                lesson: { title: "", type: "video", sort_order: module.lessons.length + 1 },
+                                                                moduleId: module.id!
+                                                            })}>
+                                                                <Plus className="w-4 h-4 mr-1" /> Lesson
+                                                            </Button>
+                                                            <Button variant="destructive" size="sm" onClick={() => setEditingLesson({
+                                                                lesson: { title: "Final Exam", type: "final_exam", sort_order: module.lessons.length + 1, questions: [] },
+                                                                moduleId: module.id!
+                                                            })}>
+                                                                <Trophy className="w-4 h-4 mr-1" /> Exam
+                                                            </Button>
+                                                        </div>
                                                     </div>
-                                                </div>
-                                            </div>
-                                            <div className="flex gap-2">
-                                                <Button variant="ghost" size="icon" onClick={() => setEditingLesson({ lesson, moduleId: module.id! })}>
-                                                    <Edit className="w-4 h-4" />
-                                                </Button>
-                                            </div>
-                                        </div>
-                                    ))}
 
-                                    <div className="flex justify-center pt-2">
-                                        <Button variant="secondary" size="sm" onClick={() => setEditingLesson({ 
-                                            lesson: { title: "", type: "video", sort_order: 0, has_quiz: false, has_assignment: false }, 
-                                            moduleId: module.id! 
-                                        })}>
-                                            <Plus className="w-4 h-4 mr-2" /> Add New Lesson
-                                        </Button>
-                                    </div>
-                                </AccordionContent>
-                            </AccordionItem>
-                        ))}
-                    </Accordion>
+                                                    <Droppable droppableId={module.id!} type="LESSON">
+                                                        {(provided) => (
+                                                            <div {...provided.droppableProps} ref={provided.innerRef} className="p-2 space-y-2">
+                                                                {module.lessons.map((lesson, lIndex) => (
+                                                                    <Draggable key={lesson.id} draggableId={lesson.id!} index={lIndex}>
+                                                                        {(provided) => (
+                                                                            <div ref={provided.innerRef} {...provided.draggableProps} {...provided.dragHandleProps} className="flex items-center justify-between p-3 bg-white dark:bg-zinc-900 border rounded-md hover:bg-accent/50 transition-colors">
+                                                                                <div className="flex items-center gap-3">
+                                                                                    <GripVertical className="w-4 h-4 text-muted-foreground cursor-grab" />
+                                                                                    {lesson.type === 'video' && <Video className="w-4 h-4 text-blue-500" />}
+                                                                                    {lesson.type === 'article' && <FileText className="w-4 h-4 text-green-500" />}
+                                                                                    {lesson.type === 'quiz' && <ListChecks className="w-4 h-4 text-orange-500" />}
+                                                                                    {lesson.type === 'assignment' && <Badge variant="default" className="h-4">Task</Badge>}
+                                                                                    {lesson.type === 'final_exam' && <Trophy className="w-4 h-4 text-red-600" />}
+                                                                                    <span className="font-medium">{lesson.title}</span>
+                                                                                    {lesson.type === 'final_exam' && <Badge variant="destructive" className="text-[10px] ml-2">Final Exam</Badge>}
+                                                                                </div>
+
+                                                                                <div className="flex gap-2">
+                                                                                    <Button variant="ghost" size="sm" onClick={() => setEditingLesson({ lesson, moduleId: module.id! })}>
+                                                                                        <Edit className="w-4 h-4" />
+                                                                                    </Button>
+                                                                                    <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-600 hover:bg-red-100 dark:hover:bg-red-900/20" onClick={() => handleDeleteLesson(lesson.id!)}>
+                                                                                        <Trash2 className="w-4 h-4" />
+                                                                                    </Button>
+                                                                                </div>
+                                                                            </div>
+                                                                        )}
+                                                                    </Draggable>
+                                                                ))}
+                                                                {provided.placeholder}
+                                                                {module.lessons.length === 0 && <div className="text-center p-4 text-muted-foreground text-sm border-dashed border-2 rounded">No lessons yet. Drop here.</div>}
+                                                            </div>
+                                                        )}
+                                                    </Droppable>
+                                                </div>
+                                            )}
+                                        </Draggable>
+                                    ))}
+                                    {provided.placeholder}
+                                </div>
+                            )}
+                        </Droppable>
+                    </DragDropContext>
                 </CardContent>
             </Card>
 
-            {/* 2. معلومات الكورس الأساسية */}
             <div className="space-y-6">
                 <Card>
-                    <CardHeader>
-                        <CardTitle>Course Info</CardTitle>
-                    </CardHeader>
+                    <CardHeader><CardTitle>Course Info</CardTitle></CardHeader>
                     <CardContent className="space-y-4">
-                         <div className="space-y-2">
+                        <div className="space-y-2">
                             <Label>Title</Label>
                             <Input value={courseInfoForm.title} onChange={(e) => setCourseInfoForm({...courseInfoForm, title: e.target.value})} />
                         </div>
@@ -321,18 +432,16 @@ export function CourseBuilder({ courseId }: { courseId: string }) {
                             <Label>Description</Label>
                             <Textarea value={courseInfoForm.description} onChange={(e) => setCourseInfoForm({...courseInfoForm, description: e.target.value})} className="min-h-[100px]" />
                         </div>
-                         <Button className="w-full" onClick={handleSaveCourseInfo} disabled={isSavingCourseInfo}>
+                        <Button className="w-full" onClick={handleSaveCourseInfo} disabled={isSavingCourseInfo}>
                             {isSavingCourseInfo ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />} Save Info
                         </Button>
                     </CardContent>
                 </Card>
 
                 <Card>
-                    <CardHeader>
-                        <CardTitle>Pricing & Settings</CardTitle>
-                    </CardHeader>
+                    <CardHeader><CardTitle>Pricing & Settings</CardTitle></CardHeader>
                     <CardContent className="space-y-4">
-                         <div className="space-y-2">
+                        <div className="space-y-2">
                             <Label>Price ($)</Label>
                             <Input type="number" value={courseInfoForm.price} onChange={(e) => setCourseInfoForm({...courseInfoForm, price: e.target.value})} />
                         </div>
@@ -351,19 +460,17 @@ export function CourseBuilder({ courseId }: { courseId: string }) {
                     </CardContent>
                 </Card>
             </div>
-            
-            {/* 3. نافذة إضافة/تعديل الدرس */}
-            <LessonDialog 
-                editingLesson={editingLesson} 
-                onClose={() => setEditingLesson(null)} 
+
+            <LessonDialog
+                editingLesson={editingLesson}
+                onClose={() => setEditingLesson(null)}
                 onSave={handleSaveLesson}
             />
-
         </div>
     )
 }
 
-// --- المكون الفرعي: نافذة تعديل الدرس ---
+// ... (LessonDialog code remains the same, assuming it works correctly)
 interface LessonDialogProps {
     editingLesson: { lesson: Lesson | null, moduleId: string } | null;
     onClose: () => void;
@@ -371,15 +478,16 @@ interface LessonDialogProps {
 }
 
 const LessonDialog = ({ editingLesson, onClose, onSave }: LessonDialogProps) => {
-    const { toast } = useToast() 
+    const { toast } = useToast()
     const [lessonData, setLessonData] = useState<Lesson | null>(null)
     const [isSaving, setIsSaving] = useState(false)
-    
+    const [activeQuestionIndex, setActiveQuestionIndex] = useState(0)
+
     const [videoFile, setVideoFile] = useState<File | null>(null)
     const [pdfFile, setPdfFile] = useState<File | null>(null)
     const [uploading, setUploading] = useState(false)
     const [uploadProgress, setUploadProgress] = useState(0)
-    const { user } = useAuth() 
+    const { user } = useAuth()
 
     useEffect(() => {
         if (editingLesson) {
@@ -387,18 +495,16 @@ const LessonDialog = ({ editingLesson, onClose, onSave }: LessonDialogProps) => 
                 ...editingLesson.lesson!,
                 has_quiz: editingLesson.lesson?.has_quiz ?? false,
                 has_assignment: editingLesson.lesson?.has_assignment ?? false,
-                duration: editingLesson.lesson?.duration ?? 0, 
-                quiz_question: editingLesson.lesson?.quiz_question ?? '',
+                duration: editingLesson.lesson?.duration ?? 0,
+                questions: editingLesson.lesson?.questions || [],
                 assignment_description: editingLesson.lesson?.assignment_description ?? '',
-                quiz_options: editingLesson.lesson?.quiz_options ?? [], 
-                quiz_correct_answer: editingLesson.lesson?.quiz_correct_answer ?? '',
             })
             setVideoFile(null)
             setPdfFile(null)
+            setActiveQuestionIndex(0)
         }
     }, [editingLesson])
 
-    // رفع الفيديو لـ Bunny.net
     const uploadFileToBunny = async (file: File) => {
         setUploading(true)
         setUploadProgress(0)
@@ -408,46 +514,31 @@ const LessonDialog = ({ editingLesson, onClose, onSave }: LessonDialogProps) => 
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ title: lessonData?.title || file.name })
             })
-
-            if (!initResponse.ok) {
-                const errorBody = await initResponse.json();
-                throw new Error(errorBody.error || "Failed to get Bunny permission.")
-            }
-            
+            if (!initResponse.ok) throw new Error("Failed to get Bunny permission.")
             const { videoId, libraryId, uploadUrl, uploadKey } = await initResponse.json()
-
             return new Promise<string>((resolve, reject) => {
                 const xhr = new XMLHttpRequest()
-                xhr.open("PUT", uploadUrl, true) 
-                xhr.setRequestHeader("AccessKey", uploadKey) 
+                xhr.open("PUT", uploadUrl, true)
+                xhr.setRequestHeader("AccessKey", uploadKey)
                 xhr.setRequestHeader("Content-Type", "application/octet-stream")
-
                 xhr.upload.onprogress = (event) => {
-                    if (event.lengthComputable) {
-                        setUploadProgress(Math.round((event.loaded / event.total) * 100))
-                    }
+                    if (event.lengthComputable) setUploadProgress(Math.round((event.loaded / event.total) * 100))
                 }
-
                 xhr.onload = () => {
-                    if (xhr.status === 200 || xhr.status === 201) {
-                        resolve(`https://iframe.mediadelivery.net/embed/${libraryId}/${videoId}`)
-                    } else {
-                        reject(new Error(`Bunny Upload Error: ${xhr.status}`))
-                    }
+                    if (xhr.status === 200 || xhr.status === 201) resolve(`https://iframe.mediadelivery.net/embed/${libraryId}/${videoId}`)
+                    else reject(new Error(`Bunny Upload Error: ${xhr.status}`))
                 }
-
                 xhr.onerror = () => reject(new Error("Network Error."))
                 xhr.send(videoFile!)
             })
         } catch (error: any) {
             setUploadProgress(0)
-            throw new Error(error.message)
+            throw error
         } finally {
             setUploading(false)
         }
     }
 
-    // رفع PDF لـ Supabase Storage
     const uploadFileToSupabase = async (file: File) => {
         if (!file || !user) return null
         const storagePath = `${user.id}/pdfs/${Date.now()}_${file.name}`
@@ -457,51 +548,52 @@ const LessonDialog = ({ editingLesson, onClose, onSave }: LessonDialogProps) => 
         return publicUrl
     }
 
-    const updateQuizOption = (index: number, text: string) => {
-        const newOptions = lessonData!.quiz_options ? [...lessonData!.quiz_options] : [];
-        newOptions[index] = { ...newOptions[index], text };
-        setLessonData({ ...lessonData!, quiz_options: newOptions });
+    const addQuestion = () => {
+        const newQ: QuizQuestion = {
+            question_text: "New Question",
+            options: [{ id: '1', text: '' }, { id: '2', text: '' }],
+            correct_answer: '1'
+        };
+        setLessonData({ ...lessonData!, questions: [...(lessonData!.questions || []), newQ] });
+        setActiveQuestionIndex((lessonData!.questions?.length || 0));
     };
 
-    const addQuizOption = () => {
-        const newOptions = lessonData!.quiz_options ? [...lessonData!.quiz_options] : [];
-        newOptions.push({ id: `opt-${Date.now()}`, text: "" });
-        setLessonData({ ...lessonData!, quiz_options: newOptions });
+    const updateQuestion = (index: number, field: keyof QuizQuestion, value: any) => {
+        const updatedQs = [...(lessonData!.questions || [])];
+        updatedQs[index] = { ...updatedQs[index], [field]: value };
+        setLessonData({ ...lessonData!, questions: updatedQs });
     };
 
-    const removeQuizOption = (id: string) => {
-        const newOptions = lessonData!.quiz_options ? lessonData!.quiz_options.filter(opt => opt.id !== id) : [];
-        setLessonData({ ...lessonData!, quiz_options: newOptions });
+    const updateOption = (qIndex: number, optIndex: number, text: string) => {
+        const updatedQs = [...(lessonData!.questions || [])];
+        updatedQs[qIndex].options[optIndex].text = text;
+        setLessonData({ ...lessonData!, questions: updatedQs });
+    };
+
+    const addOption = (qIndex: number) => {
+        const updatedQs = [...(lessonData!.questions || [])];
+        updatedQs[qIndex].options.push({ id: Date.now().toString(), text: '' });
+        setLessonData({ ...lessonData!, questions: updatedQs });
+    };
+
+    const removeQuestion = (index: number) => {
+        const updatedQs = [...(lessonData!.questions || [])];
+        updatedQs.splice(index, 1);
+        setLessonData({ ...lessonData!, questions: updatedQs });
+        setActiveQuestionIndex(Math.max(0, index - 1));
     };
 
     const handleSave = async () => {
-        if (!lessonData?.title) {
-             toast({ title: "Error", description: "Lesson title is required.", variant: 'destructive' });
-             return;
-        }
-        if (!lessonData.content_url && !videoFile && lessonData.type === 'video') {
-            toast({ title: "Error", description: "Video content required.", variant: 'destructive' });
-            return;
-        }
-
-        if (lessonData.has_quiz && (!lessonData.quiz_question || lessonData.quiz_options?.length! < 2 || !lessonData.quiz_correct_answer)) {
-             toast({ title: "Quiz Error", description: "Incomplete Quiz details.", variant: 'destructive' });
-             return;
-        }
+        if (!lessonData?.title) { toast({ title: "Error", description: "Lesson title required.", variant: 'destructive' }); return; }
+        const isQuiz = lessonData.type === 'quiz' || lessonData.type === 'final_exam';
+        if (isQuiz && (!lessonData.questions || lessonData.questions.length === 0)) { toast({ title: "Quiz Error", description: "Add at least one question.", variant: 'destructive' }); return; }
 
         setIsSaving(true);
-
         try {
             let finalVideoUrl = lessonData.content_url
             let finalPdfUrl = lessonData.pdf_url
-
-            if (videoFile) {
-                finalVideoUrl = await uploadFileToBunny(videoFile)
-            }
-
-            if (pdfFile) {
-                finalPdfUrl = await uploadFileToSupabase(pdfFile) 
-            }
+            if (videoFile) finalVideoUrl = await uploadFileToBunny(videoFile)
+            if (pdfFile) finalPdfUrl = await uploadFileToSupabase(pdfFile)
 
             await onSave({
                 ...lessonData,
@@ -509,15 +601,9 @@ const LessonDialog = ({ editingLesson, onClose, onSave }: LessonDialogProps) => 
                 pdf_url: finalPdfUrl,
                 type: lessonData.type,
                 sort_order: lessonData.sort_order,
-                duration: lessonData.duration, 
-                quiz_question: lessonData.quiz_question, 
-                assignment_description: lessonData.assignment_description, 
-                quiz_options: lessonData.quiz_options, 
-                quiz_correct_answer: lessonData.quiz_correct_answer, 
+                duration: lessonData.duration,
             }, editingLesson!.moduleId)
-
-            toast({ title: "Lesson Saved", description: "Content updated successfully." });
-
+            // toast removed here because onSave handles it
         } catch (error: any) {
             toast({ title: "Save Failed", description: error.message, variant: 'destructive' });
         } finally {
@@ -528,106 +614,85 @@ const LessonDialog = ({ editingLesson, onClose, onSave }: LessonDialogProps) => 
 
     if (!editingLesson || !lessonData) return null
     const isNew = !lessonData.id
+    const isQuiz = lessonData.type === 'quiz' || lessonData.type === 'final_exam';
 
     return (
         <Dialog open={!!editingLesson} onOpenChange={onClose}>
-            <DialogContent className="max-w-xl max-h-[90vh]">
+            <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col">
                 <DialogHeader>
-                    <DialogTitle>{isNew ? "Add New Lesson" : "Edit Lesson"}</DialogTitle>
-                    <DialogDescription>Set content URLs and lesson activities.</DialogDescription>
+                    <DialogTitle>{lessonData.type === 'final_exam' ? "Final Exam" : (isNew ? "Add New Lesson" : "Edit Lesson")}</DialogTitle>
+                    <DialogDescription>Content Editor</DialogDescription>
                 </DialogHeader>
-                
-                <ScrollArea className="h-[75vh] pr-4">
-                    <div className="space-y-4 py-4">
-                        <div className="space-y-2">
-                            <Label>Lesson Title *</Label>
-                            <Input value={lessonData.title} onChange={e => setLessonData({...lessonData, title: e.target.value})} />
+                <ScrollArea className="flex-1 pr-4 p-2">
+                    <div className="space-y-6">
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                                <Label>Title *</Label>
+                                <Input value={lessonData.title} onChange={e => setLessonData({...lessonData, title: e.target.value})} />
+                            </div>
+                            <div className="space-y-2">
+                                <Label>Type</Label>
+                                <Select value={lessonData.type} onValueChange={(val: any) => setLessonData({...lessonData, type: val})}>
+                                    <SelectTrigger><SelectValue /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="video">Video Lecture</SelectItem>
+                                        <SelectItem value="article">Article/PDF</SelectItem>
+                                        <SelectItem value="quiz">Quiz</SelectItem>
+                                        <SelectItem value="assignment">Assignment</SelectItem>
+                                        <SelectItem value="final_exam">Final Exam</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
                         </div>
-                        
-                        <div className="space-y-2">
-                            <Label>Lesson Type</Label>
-                            <Select value={lessonData.type} onValueChange={(val: any) => setLessonData({...lessonData, type: val})}>
-                                <SelectTrigger><SelectValue /></SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="video">Video Lecture</SelectItem>
-                                    <SelectItem value="article">Article/Text</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-
                         {lessonData.type === 'video' && (
                             <>
-                                <div className="space-y-2">
-                                    <Label>Video Duration (Min) *</Label>
-                                    <Input type="number" min="1" value={lessonData.duration || ''} onChange={e => setLessonData({...lessonData, duration: parseInt(e.target.value) || 0 })} />
-                                </div>
-                                <Card className="space-y-2 p-3 bg-muted/30">
-                                    <Label>Video Content (Bunny.net)</Label>
-                                    <div className="flex flex-col gap-2">
-                                        {isSaving ? (
-                                            <><div className="text-sm text-center">Uploading...</div><Progress value={uploadProgress} className="h-2" /></>
-                                        ) : (
-                                            <Input type="file" accept="video/*" onChange={(e) => setVideoFile(e.target.files ? e.target.files[0] : null)} disabled={isSaving} />
-                                        )}
-                                        {lessonData.content_url && !videoFile && <Badge variant="default">Existing Video</Badge>}
-                                        <p className="text-xs text-muted-foreground">Or paste Embed URL:</p>
-                                        <Input value={lessonData.content_url || ""} onChange={e => setLessonData({...lessonData, content_url: e.target.value})} disabled={isSaving} />
+                                <div className="space-y-2"><Label>Duration (Min)</Label><Input type="number" min="1" value={lessonData.duration || ''} onChange={e => setLessonData({...lessonData, duration: parseInt(e.target.value) || 0 })} /></div>
+                                <Card className="p-3 bg-muted/30 border-dashed border-2">
+                                    <Label className="mb-2 block">Video Content (Bunny.net)</Label>
+                                    <div className="space-y-3">
+                                        {isSaving ? <div className="space-y-1"><div className="flex justify-between text-xs"><span>Uploading...</span><span>{uploadProgress}%</span></div><Progress value={uploadProgress} className="h-2" /></div> : <Input type="file" accept="video/*" onChange={(e) => setVideoFile(e.target.files ? e.target.files[0] : null)} disabled={isSaving} />}
+                                        <p className="text-xs text-muted-foreground text-center">- OR -</p>
+                                        <Input placeholder="Embed URL" value={lessonData.content_url || ""} onChange={e => setLessonData({...lessonData, content_url: e.target.value})} disabled={isSaving} />
                                     </div>
                                 </Card>
                             </>
                         )}
-
-                        <div className="space-y-2">
-                            <Label>Supplementary PDF (Supabase)</Label>
-                            <Input type="file" accept="application/pdf" onChange={(e) => setPdfFile(e.target.files ? e.target.files[0] : null)} disabled={isSaving} />
-                            {(lessonData.pdf_url || pdfFile) && <Badge variant="secondary">PDF Ready</Badge>}
-                        </div>
-
-                        <Card className="space-y-2 p-3 bg-primary/5 border-primary/20">
-                             <Label>Activities</Label>
-                             <div className="flex gap-4">
-                                <div className="flex items-center space-x-2">
-                                    <Checkbox id="has_quiz" checked={lessonData.has_quiz} onCheckedChange={(c) => setLessonData({...lessonData, has_quiz: !!c})} />
-                                    <label htmlFor="has_quiz">Quiz</label>
+                        {lessonData.type === 'article' && (
+                            <div className="space-y-2"><Label>PDF Attachment</Label><Input type="file" accept="application/pdf" onChange={(e) => setPdfFile(e.target.files ? e.target.files[0] : null)} disabled={isSaving} />{(lessonData.pdf_url || pdfFile) && <Badge variant="secondary">PDF Ready</Badge>}</div>
+                        )}
+                        {isQuiz && (
+                            <div className="border rounded-lg p-4 bg-muted/20 space-y-4 min-h-[400px]">
+                                <div className="flex items-center justify-between">
+                                    <h3 className="font-semibold flex items-center gap-2">{lessonData.type === 'final_exam' ? <Trophy className="w-4 h-4 text-red-500" /> : <ListChecks className="w-4 h-4" />}Questions Manager ({lessonData.questions?.length || 0})</h3>
+                                    <Button size="sm" onClick={addQuestion}><Plus className="w-4 h-4 mr-1" /> Add Question</Button>
                                 </div>
-                                <div className="flex items-center space-x-2">
-                                    <Checkbox id="has_assignment" checked={lessonData.has_assignment} onCheckedChange={(c) => setLessonData({...lessonData, has_assignment: !!c})} />
-                                    <label htmlFor="has_assignment">Assignment</label>
+                                <div className="flex gap-4 h-[350px]">
+                                    <div className="w-1/3 border-r pr-2 overflow-y-auto space-y-1">
+                                        {lessonData.questions?.map((q, idx) => (
+                                            <div key={idx} onClick={() => setActiveQuestionIndex(idx)} className={`p-2 rounded cursor-pointer text-sm truncate flex justify-between items-center group ${activeQuestionIndex === idx ? 'bg-primary text-primary-foreground' : 'hover:bg-accent bg-card'}`}>
+                                                <div className="flex items-center gap-2 overflow-hidden">{q.question_type === 'code' && <span className="text-[10px] font-mono bg-zinc-800 text-white px-1 rounded">{'</>'}</span>}{q.question_type === 'file_upload' && <UploadCloud className="w-3 h-3" />}<span>Q{idx + 1}: {q.question_text || 'Empty'}</span></div>
+                                                <Trash2 className="w-3 h-3 opacity-0 group-hover:opacity-100 hover:text-red-500 shrink-0" onClick={(e) => { e.stopPropagation(); removeQuestion(idx); }} />
+                                            </div>
+                                        ))}
+                                    </div>
+                                    <div className="w-2/3 pl-2 overflow-y-auto">
+                                        {lessonData.questions && lessonData.questions[activeQuestionIndex] ? (
+                                            <div className="space-y-4">
+                                                <div className="space-y-1"><Label>Question Type</Label><Select value={lessonData.questions[activeQuestionIndex].question_type || 'multiple_choice'} onValueChange={(val: any) => updateQuestion(activeQuestionIndex, 'question_type', val)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="multiple_choice">Multiple Choice</SelectItem><SelectItem value="text">Written Answer (Text)</SelectItem><SelectItem value="code">Code Challenge</SelectItem><SelectItem value="file_upload">File Upload (Project)</SelectItem></SelectContent></Select></div>
+                                                <div className="space-y-1"><Label>Question Text</Label><Textarea value={lessonData.questions[activeQuestionIndex].question_text} onChange={(e) => updateQuestion(activeQuestionIndex, 'question_text', e.target.value)} placeholder="Enter question text here..." /></div>
+                                                {(!lessonData.questions[activeQuestionIndex].question_type || lessonData.questions[activeQuestionIndex].question_type === 'multiple_choice') ? (
+                                                    <div className="space-y-2"><Label>Options (Click circle to mark correct)</Label>{lessonData.questions[activeQuestionIndex].options.map((opt, optIdx) => (<div key={optIdx} className="flex gap-2 items-center"><div className={`w-5 h-5 rounded-full border cursor-pointer flex items-center justify-center ${lessonData.questions![activeQuestionIndex].correct_answer === opt.id ? 'bg-green-500 border-green-500' : 'border-gray-400'}`} onClick={() => updateQuestion(activeQuestionIndex, 'correct_answer', opt.id)}>{lessonData.questions![activeQuestionIndex].correct_answer === opt.id && <CheckCircle2 className="w-3 h-3 text-white" />}</div><Input value={opt.text} onChange={(e) => updateOption(activeQuestionIndex, optIdx, e.target.value)} placeholder={`Option ${optIdx + 1}`} /></div>))}<Button size="sm" variant="ghost" onClick={() => addOption(activeQuestionIndex)} className="text-xs">+ Add Option</Button></div>
+                                                ) : (<div className="p-4 bg-blue-50 dark:bg-blue-900/20 text-sm text-blue-700 dark:text-blue-300 rounded-md border border-blue-200"><p className="font-semibold mb-1">{lessonData.questions[activeQuestionIndex].question_type === 'code' && "Code Challenge Mode"}{lessonData.questions[activeQuestionIndex].question_type === 'text' && "Written Essay Mode"}{lessonData.questions[activeQuestionIndex].question_type === 'file_upload' && "File Upload Mode"}</p><p className="text-xs opacity-80">Manual grading required.</p></div>)}
+                                            </div>
+                                        ) : (<div className="flex flex-col items-center justify-center h-full text-muted-foreground gap-2"><ListChecks className="w-8 h-8 opacity-20" /><p>Select or add a question.</p></div>)}
+                                    </div>
                                 </div>
-                             </div>
-
-                             {lessonData.has_quiz && (
-                                <div className="space-y-2 mt-2">
-                                    <Label>Quiz Question</Label>
-                                    <Textarea value={lessonData.quiz_question || ''} onChange={e => setLessonData({...lessonData, quiz_question: e.target.value})} />
-                                    <Label>Options</Label>
-                                    {lessonData.quiz_options?.map((opt, idx) => (
-                                        <div key={opt.id} className="flex gap-2">
-                                            <Input value={opt.text} onChange={e => updateQuizOption(idx, e.target.value)} />
-                                            <Button size="sm" variant={lessonData.quiz_correct_answer === opt.id ? "default" : "outline"} onClick={() => setLessonData({...lessonData, quiz_correct_answer: opt.id})}>Correct</Button>
-                                            <Button size="icon" variant="ghost" onClick={() => removeQuizOption(opt.id)}><X className="h-4 w-4" /></Button>
-                                        </div>
-                                    ))}
-                                    <Button size="sm" variant="secondary" onClick={addQuizOption}>+ Option</Button>
-                                </div>
-                             )}
-
-                             {lessonData.has_assignment && (
-                                <div className="space-y-2 mt-2">
-                                    <Label>Assignment Description</Label>
-                                    <Textarea value={lessonData.assignment_description || ''} onChange={e => setLessonData({...lessonData, assignment_description: e.target.value})} />
-                                </div>
-                             )}
-                        </Card>
+                            </div>
+                        )}
+                        {lessonData.type === 'assignment' && (<div className="space-y-2"><Label>Assignment Description</Label><Textarea value={lessonData.assignment_description || ''} onChange={e => setLessonData({...lessonData, assignment_description: e.target.value})} /></div>)}
                     </div>
                 </ScrollArea>
-
-                <DialogFooter>
-                    <Button variant="outline" onClick={onClose} disabled={isSaving}>Cancel</Button>
-                    <Button onClick={handleSave} disabled={isSaving}>
-                        {isSaving ? "Processing..." : "Save Lesson"}
-                    </Button>
-                </DialogFooter>
+                <DialogFooter className="pt-2 border-t"><Button variant="outline" onClick={onClose} disabled={isSaving}>Cancel</Button><Button onClick={handleSave} disabled={isSaving}>{isSaving ? "Saving..." : "Save Lesson"}</Button></DialogFooter>
             </DialogContent>
         </Dialog>
     )

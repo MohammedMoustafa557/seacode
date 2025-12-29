@@ -6,11 +6,11 @@ interface PageProps {
 }
 
 export default async function ClassroomPage({ params, searchParams }: PageProps) {
-  // 👈 لازم await للاتنين
+
   const { id: courseId } = await params;
   const search = await searchParams;
 
-  // استخراج lessonId بشكل آمن
+
   const lesson = search.lesson;
   const lessonId = Array.isArray(lesson) ? lesson[0] : lesson ?? undefined;
 

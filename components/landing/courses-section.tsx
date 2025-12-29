@@ -3,168 +3,174 @@ import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardFooter } from "@/components/ui/card"
-import { Clock, Users, Star, ArrowRight, Percent } from "lucide-react"
+import { Progress } from "@/components/ui/progress"
+import { Clock, Users, Star, ArrowRight, Percent, PlayCircle, Info } from "lucide-react" // 👈 ضفت Info هنا
+import { createClient } from "@/utils/supabase/server"
 
-const courses = [
-  {
-    id: "html-css",
-    title: "HTML & CSS Fundamentals",
-    description: "Build beautiful, responsive websites from scratch. Learn semantic HTML and modern CSS.",
-    image: "/html-code-editor-dark-theme.jpg",
-    level: "Beginner",
-    duration: "4 weeks",
-    students: 3420,
-    rating: 4.9,
-    price: 49,
-    originalPrice: 99,
-    discount: 50,
-    tags: ["HTML5", "CSS3", "Flexbox", "Grid"],
-  },
-  {
-    id: "javascript",
-    title: "JavaScript Mastery",
-    description: "Master modern JavaScript from fundamentals to advanced concepts like async/await and ES6+.",
-    image: "/javascript-code-dark-theme.jpg",
-    level: "Intermediate",
-    duration: "8 weeks",
-    students: 2850,
-    rating: 4.8,
-    price: 79,
-    originalPrice: 149,
-    discount: 47,
-    tags: ["ES6+", "DOM", "APIs", "Async"],
-    featured: true,
-  },
-  {
-    id: "react",
-    title: "React Development",
-    description: "Build modern web applications with React. Learn hooks, state management, and best practices.",
-    image: "/react-component-code-dark-theme.jpg",
-    level: "Intermediate",
-    duration: "10 weeks",
-    students: 2150,
-    rating: 4.9,
-    price: 99,
-    originalPrice: 199,
-    discount: 50,
-    tags: ["React", "Hooks", "Redux", "Next.js"],
-  },
-  {
-    id: "clean-code",
-    title: "Clean Code Principles",
-    description: "Write maintainable, readable code. Learn industry best practices and design patterns.",
-    image: "/clean-code-principles-dark-theme.jpg",
-    level: "Advanced",
-    duration: "6 weeks",
-    students: 1890,
-    rating: 4.9,
-    price: 69,
-    originalPrice: 129,
-    discount: 46,
-    tags: ["SOLID", "Patterns", "Testing", "Refactoring"],
-  },
-]
+export async function CoursesSection() {
+  const supabase = await createClient()
 
-export function CoursesSection() {
+  // 1. جلب المستخدم الحالي
+  const { data: { user } } = await supabase.auth.getUser()
+
+  // 2. جلب الكورسات (المفعلة فقط)
+  const { data: courses } = await supabase
+      .from('courses')
+      .select('*')
+      .eq('status', 'published')
+      .limit(4)
+
+  // 3. جلب حالة اشتراك المستخدم
+  let enrolledCourseIds = new Set()
+  let enrollmentsMap: Record<string, any> = {}
+
+  if (user && courses && courses.length > 0) {
+    const { data: enrollments } = await supabase
+        .from('enrollments')
+        .select('course_id, progress, status')
+        .eq('user_id', user.id)
+        .in('course_id', courses.map(c => c.id))
+
+    if (enrollments) {
+      enrollments.forEach(e => {
+        if (e.status === 'active' || e.status === 'completed') {
+          enrolledCourseIds.add(e.course_id)
+          enrollmentsMap[e.course_id] = e
+        }
+      })
+    }
+  }
+
+  // دالة لحساب نسبة الخصم
+  const getDiscountPercentage = (price: number, discountPrice: number) => {
+    if (!price || !discountPrice || price <= discountPrice) return 0
+    return Math.round(((price - discountPrice) / price) * 100)
+  }
+
   return (
-    <section id="courses" className="py-20 sm:py-32">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
-          <div>
-            <h2 className="text-base font-semibold text-primary">Popular Courses</h2>
-            <p className="mt-2 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-              Start Your Learning Journey
-            </p>
-          </div>
-          <Button variant="outline" asChild>
-            <Link href="/courses">
-              View All Courses
-              <ArrowRight className="ml-2 h-4 w-4" />
-            </Link>
-          </Button>
-        </div>
+      <section id="courses" className="py-20 sm:py-32">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
 
-        {/* Special Offer Banner */}
-        <div className="mt-8 rounded-xl border border-primary/30 bg-primary/5 p-4 sm:p-6">
+          {/* Header */}
           <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
-            <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/20">
-                <Percent className="h-6 w-6 text-primary" />
-              </div>
-              <div>
-                <p className="font-semibold text-foreground">New Year Special Offer!</p>
-                <p className="text-sm text-muted-foreground">Up to 50% off on all courses. Limited time only.</p>
-              </div>
+            <div>
+              <h2 className="text-base font-semibold text-primary">Popular Courses</h2>
+              <p className="mt-2 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+                Start Your Learning Journey
+              </p>
             </div>
-            <Badge variant="default" className="text-sm">
-              Ends in 3 days
-            </Badge>
+            <Button variant="outline" asChild>
+              <Link href="/courses">
+                View All Courses <ArrowRight className="ml-2 h-4 w-4" />
+              </Link>
+            </Button>
+          </div>
+
+          {/* Courses Grid */}
+          <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {courses?.map((course) => {
+              const isEnrolled = enrolledCourseIds.has(course.id)
+              const enrollment = enrollmentsMap[course.id]
+              const discount = getDiscountPercentage(course.price, course.discount_price)
+
+              return (
+                  <Card key={course.id} className="group overflow-hidden transition-all hover:shadow-xl flex flex-col h-full">
+
+                    {/* صورة الكورس */}
+                    <div className="relative aspect-video overflow-hidden">
+                      <Image
+                          src={course.thumbnail_url || "/placeholder-course.jpg"}
+                          alt={course.title}
+                          fill
+                          className="object-cover transition-transform group-hover:scale-105"
+                      />
+                      {/* البادجات */}
+                      {isEnrolled ? (
+                          <Badge className="absolute left-3 top-3 bg-green-500 hover:bg-green-600">Enrolled</Badge>
+                      ) : discount > 0 ? (
+                          <Badge variant="destructive" className="absolute right-3 top-3">{discount}% OFF</Badge>
+                      ) : null}
+                    </div>
+
+                    {/* المحتوى */}
+                    <CardContent className="p-4 flex-1">
+                      <div className="flex items-center gap-2 mb-2">
+                        <Badge variant="secondary">{course.level || "All Levels"}</Badge>
+                        <div className="flex items-center gap-1 text-sm text-muted-foreground ml-auto">
+                          <Star className="h-3.5 w-3.5 fill-yellow-500 text-yellow-500" />
+                          {course.rating || "5.0"}
+                        </div>
+                      </div>
+
+                      <h3 className="line-clamp-1 font-semibold text-foreground">{course.title}</h3>
+                      <p className="mt-1 line-clamp-2 text-sm text-muted-foreground mb-4">
+                        {course.description}
+                      </p>
+
+                      {/* معلومات إضافية */}
+                      <div className="flex items-center gap-4 text-sm text-muted-foreground mt-auto">
+                        <div className="flex items-center gap-1">
+                          <Clock className="h-4 w-4" /> {course.duration || "10h"}
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <Users className="h-4 w-4" /> {course.total_students?.toLocaleString() || 0}
+                        </div>
+                      </div>
+
+                      {/* شريط التقدم للمشتركين */}
+                      {isEnrolled && (
+                          <div className="mt-4 space-y-1.5">
+                            <div className="flex justify-between text-xs font-medium">
+                              <span className="text-muted-foreground">Progress</span>
+                              <span className="text-primary">{enrollment?.progress || 0}%</span>
+                            </div>
+                            <Progress value={enrollment?.progress || 0} className="h-2" />
+                          </div>
+                      )}
+                    </CardContent>
+
+                    {/* 3. الأزرار (التعديل الصحيح) */}
+                    <CardFooter className="border-t p-4 pt-3">
+                      {isEnrolled ? (
+                          // ✅ حالة المشترك: يروح للمشغل (Classroom)
+                          <Button asChild className="w-full gap-2">
+                            <Link href={`/classroom/${course.id}`}>
+                              <PlayCircle className="h-4 w-4" />
+                              Continue Learning
+                            </Link>
+                          </Button>
+                      ) : (
+                          // 🔒 حالة غير المشترك
+                          <div className="grid grid-cols-2 gap-2 w-full">
+
+                            {/* زرار العرض - View */}
+                            {/* ✅ لازم يروح لصفحة courses مش classroom */}
+                            <Button variant="outline" asChild>
+                              <Link href={`/courses/${course.id}`}>
+                                <Info className="mr-2 h-4 w-4" />
+                                View
+                              </Link>
+                            </Button>
+
+                            {/* زرار الشراء - Enroll */}
+                            {/* ✅ يروح لصفحة الدفع checkout */}
+                            <Button asChild>
+                              <Link href={`/checkout/${course.id}`}>
+                                Enroll
+                                <span className="ml-1 text-xs opacity-90 hidden xl:inline-block">
+                                   - ${course.discount_price || course.price}
+                                </span>
+                              </Link>
+                            </Button>
+                          </div>
+                      )}
+                    </CardFooter>
+
+                  </Card>
+              )
+            })}
           </div>
         </div>
-
-        {/* Courses Grid */}
-        <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {courses.map((course) => (
-            <Card
-              key={course.id}
-              className={`group overflow-hidden transition-all hover:shadow-xl ${course.featured ? "ring-2 ring-primary" : ""}`}
-            >
-              <div className="relative aspect-video overflow-hidden">
-                <Image
-                  src={course.image || "/placeholder.svg"}
-                  alt={course.title}
-                  fill
-                  className="object-cover transition-transform group-hover:scale-105"
-                />
-                {course.featured && <Badge className="absolute left-3 top-3">Most Popular</Badge>}
-                {course.discount > 0 && (
-                  <Badge variant="destructive" className="absolute right-3 top-3">
-                    {course.discount}% OFF
-                  </Badge>
-                )}
-              </div>
-              <CardContent className="p-4">
-                <div className="flex items-center gap-2">
-                  <Badge variant="secondary">{course.level}</Badge>
-                  <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                    <Star className="h-3.5 w-3.5 fill-yellow-500 text-yellow-500" />
-                    {course.rating}
-                  </div>
-                </div>
-                <h3 className="mt-3 line-clamp-1 font-semibold text-foreground">{course.title}</h3>
-                <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{course.description}</p>
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {course.tags.slice(0, 3).map((tag) => (
-                    <span key={tag} className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-                <div className="mt-4 flex items-center gap-4 text-sm text-muted-foreground">
-                  <div className="flex items-center gap-1">
-                    <Clock className="h-4 w-4" />
-                    {course.duration}
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <Users className="h-4 w-4" />
-                    {course.students.toLocaleString()}
-                  </div>
-                </div>
-              </CardContent>
-              <CardFooter className="flex items-center justify-between border-t p-4">
-                <div className="flex items-baseline gap-2">
-                  <span className="text-xl font-bold text-foreground">${course.price}</span>
-                  <span className="text-sm text-muted-foreground line-through">${course.originalPrice}</span>
-                </div>
-                <Button size="sm" asChild>
-                  <Link href={`/courses/${course.id}`}>Enroll</Link>
-                </Button>
-              </CardFooter>
-            </Card>
-          ))}
-        </div>
-      </div>
-    </section>
+      </section>
   )
 }

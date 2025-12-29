@@ -1,115 +1,114 @@
-"use client"
+"use client";
 
-import { createContext, useContext, useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
-import { supabase } from "@/lib/supabase"
+import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { supabase } from "@/lib/supabase";
+import { Session, User as SupabaseUser } from "@supabase/supabase-js";
 
-// تعريف شكل المستخدم
-export interface User {
-  id: string
-  name: string
-  email: string
-  role: string
-  avatar?: string
-  user_metadata?: any
+// 1. تعريف شكل بيانات المستخدم (ضفنا XP هنا)
+interface User {
+  id: string;
+  email: string;
+  full_name?: string;
+  avatar_url?: string;
+  role?: string;
+  xp?: number; // ✅ الإضافة الجديدة
 }
 
+// 2. تعريف شكل الكونتكست (ضفنا updateUser هنا)
 interface AuthContextType {
-  user: User | null
-  isLoading: boolean
-  signOut: () => Promise<void>
+  user: User | null;
+  session: Session | null;
+  isLoading: boolean;
+  signOut: () => Promise<void>;
+  updateUser: (updates: Partial<User>) => void; // ✅ الإضافة الجديدة
 }
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined)
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const router = useRouter()
-
-  // دالة مساعدة لتجهيز بيانات المستخدم
-  const formatUser = (sessionUser: any, profileData?: any) => {
-    return {
-      id: sessionUser.id,
-      email: sessionUser.email!,
-      name: profileData?.full_name || sessionUser.user_metadata?.full_name || "User",
-      avatar: profileData?.avatar_url || sessionUser.user_metadata?.avatar_url,
-      role: profileData?.role || sessionUser.user_metadata?.role || "student",
-      user_metadata: sessionUser.user_metadata
-    }
-  }
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const router = useRouter();
 
   useEffect(() => {
-    let mounted = true;
-
-    const initAuth = async () => {
-      try {
-        // 1. هات الجلسة الحالية
-        const { data: { session } } = await supabase.auth.getSession()
-        
-        if (session?.user) {
-          // 2. هات البروفايل من الداتابيز
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('*')
-            .eq('id', session.user.id)
-            .single()
-          
-          if (mounted) {
-            setUser(formatUser(session.user, profile))
-          }
-        } else {
-            if (mounted) setUser(null)
-        }
-      } catch (error) {
-        console.error("Auth Init Error:", error)
-      } finally {
-        // 🔥 أهم سطر: لازم نوقف التحميل مهما حصل
-        if (mounted) setIsLoading(false)
+    // جلب الجلسة الحالية
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      if (session?.user) {
+        fetchProfile(session.user);
+      } else {
+        setIsLoading(false);
       }
-    }
+    });
 
-    initAuth()
-
-    // الاستماع للتغييرات (تسجيل دخول/خروج)
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (event === 'SIGNED_IN' && session?.user) {
-         // تحديث سريع
-         const { data: profile } = await supabase.from('profiles').select('*').eq('id', session.user.id).single()
-         setUser(formatUser(session.user, profile))
-         setIsLoading(false)
-      } else if (event === 'SIGNED_OUT') {
-        setUser(null)
-        setIsLoading(false)
-        router.push('/login')
+    // الاستماع للتغييرات في حالة الدخول/الخروج
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session);
+      if (session?.user) {
+        fetchProfile(session.user);
+      } else {
+        setUser(null);
+        setIsLoading(false);
       }
-    })
+    });
 
-    return () => {
-      mounted = false
-      subscription.unsubscribe()
+    return () => subscription.unsubscribe();
+  }, []);
+
+  // دالة لجلب بيانات البروفايل (الاسم، الصورة، XP)
+  const fetchProfile = async (authUser: SupabaseUser) => {
+    try {
+      const { data, error } = await supabase
+          .from("profiles")
+          .select("*")
+          .eq("id", authUser.id)
+          .single();
+
+      if (error) {
+        console.error("Error fetching profile:", error);
+      }
+
+      setUser({
+        id: authUser.id,
+        email: authUser.email!,
+        full_name: data?.full_name || authUser.user_metadata?.full_name,
+        avatar_url: data?.avatar_url || authUser.user_metadata?.avatar_url,
+        role: data?.role || "student",
+        xp: data?.xp || 0, // ✅ ربط الـ XP من الداتابيز
+      });
+    } catch (error) {
+      console.error("Error in fetchProfile:", error);
+    } finally {
+      setIsLoading(false);
     }
-  }, [router])
+  };
 
   const signOut = async () => {
-    setIsLoading(true) // وريه لودينج وهو بيخرج
-    await supabase.auth.signOut()
-    setUser(null)
-    router.push("/login")
-    setIsLoading(false)
-  }
+    await supabase.auth.signOut();
+    setUser(null);
+    router.push("/login");
+  };
+
+  // ✅ 3. تنفيذ دالة التحديث (عشان الواجهة تتحدث لحظياً)
+  const updateUser = (updates: Partial<User>) => {
+    setUser((prev) => (prev ? { ...prev, ...updates } : null));
+  };
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, signOut }}>
-      {children}
-    </AuthContext.Provider>
-  )
+      <AuthContext.Provider value={{ user, session, isLoading, signOut, updateUser }}>
+        {children}
+      </AuthContext.Provider>
+  );
 }
 
 export const useAuth = () => {
-  const context = useContext(AuthContext)
+  const context = useContext(AuthContext);
   if (context === undefined) {
-    throw new Error("useAuth must be used within an AuthProvider")
+    throw new Error("useAuth must be used within an AuthProvider");
   }
-  return context
-}
+  return context;
+};
