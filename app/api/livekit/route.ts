@@ -5,19 +5,20 @@ export async function GET(req: NextRequest) {
   const searchParams = req.nextUrl.searchParams;
   const room = searchParams.get("room");
   const username = searchParams.get("username");
+  // تحويل القيمة النصية "true" إلى قيمة منطقية boolean
   const isInstructor = searchParams.get("isInstructor") === "true";
 
   if (!room) {
     return NextResponse.json(
-      { error: 'Missing "room" query parameter' },
-      { status: 400 }
+        { error: 'Missing "room" query parameter' },
+        { status: 400 }
     );
   }
 
   if (!username) {
     return NextResponse.json(
-      { error: 'Missing "username" query parameter' },
-      { status: 400 }
+        { error: 'Missing "username" query parameter' },
+        { status: 400 }
     );
   }
 
@@ -26,8 +27,8 @@ export async function GET(req: NextRequest) {
 
   if (!apiKey || !apiSecret) {
     return NextResponse.json(
-      { error: "LiveKit server environment variables are not configured." },
-      { status: 500 }
+        { error: "LiveKit server environment variables are not configured." },
+        { status: 500 }
     );
   }
 
@@ -35,43 +36,34 @@ export async function GET(req: NextRequest) {
     const at = new AccessToken(apiKey, apiSecret, {
       identity: username,
       name: username,
-      ttl: "10h",
+      ttl: "10h", // مدة صلاحية التوكن 10 ساعات
     });
 
-    // Grant admin privileges to the instructor, and standard permissions to students
-    if (isInstructor) {
-      at.addGrant({
-        room,
-        roomJoin: true,
-        roomAdmin: true,
-        canPublish: true,
-        canSubscribe: true,
-      });
-    } else {
-      at.addGrant({
-        room,
-        roomJoin: true,
-        canPublish: true,
-        canSubscribe: true,
-      });
-    }
+    // 👇 هنا السحر: تحديد الصلاحيات بناءً على نوع المستخدم
+    at.addGrant({
+      room,
+      roomJoin: true,
+      canPublish: true,
+      canSubscribe: true,
+      // هذه الصلاحية هي المسؤولة عن تفعيل زر الطرد (Remove)
+      // لو انستركتور هتبقى true، لو طالب هتبقى false
+      canRemoveParticipant: isInstructor,
+    });
 
-    const token = await at.toJwt(); // This should return a string
+    const token = await at.toJwt();
 
-    // --- CRITICAL DEBUGGING STEP ---
-    // Log the token and its type on the server to see what's being generated.
-    // This log will appear in your terminal, not the browser console.
+    // --- LOGGING FOR DEBUGGING ---
     console.log(`--- LiveKit API Route Log ---`);
-    console.log(`Generated Token: ${token}`);
-    console.log(`Type of Token: ${typeof token}`);
+    console.log(`User: ${username} | Role: ${isInstructor ? "Instructor" : "Student"}`);
+    console.log(`Generated Token: ${token.substring(0, 20)}...`);
     console.log(`-----------------------------`);
 
     return NextResponse.json({ token: token });
   } catch (error) {
     console.error("❌ Error generating LiveKit token:", error);
     return NextResponse.json(
-      { error: "Server error while generating LiveKit token." },
-      { status: 500 }
+        { error: "Server error while generating LiveKit token." },
+        { status: 500 }
     );
   }
 }

@@ -6,7 +6,8 @@ import { useRouter, usePathname } from "next/navigation";
 import { Loader2, Menu, Bell, User as UserIcon, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+// 👇 تم إضافة SheetTitle هنا
+import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -17,7 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import Link from "next/link";
 import { Sidebar } from "@/components/layout/sidebar";
-// 👇 1. إضافة استدعاء المراقب
+
 import { GlobalWatcher } from "@/components/layout/global-watcher";
 
 interface AppShellProps {
@@ -70,6 +71,9 @@ export function AppShell({ children, user: propUser }: AppShellProps) {
                     </Button>
                 </SheetTrigger>
                 <SheetContent side="left" className="p-0 w-64">
+                    {/* 👇 تم إضافة العنوان هنا ومخفي عشان الـ Accessibility */}
+                    <SheetTitle className="sr-only">Mobile Navigation Menu</SheetTitle>
+
                     <Sidebar onClose={() => setIsSidebarOpen(false)} />
                 </SheetContent>
             </Sheet>
@@ -120,7 +124,7 @@ export function AppShell({ children, user: propUser }: AppShellProps) {
                     </div>
                 </header>
 
-                {/* 👇 2. التصحيح هنا: استخدمنا currentUser بدلاً من user */}
+
                 {currentUser?.id && <GlobalWatcher userId={currentUser.id} />}
 
                 <main className="flex-1 overflow-y-auto p-6 scroll-smooth">

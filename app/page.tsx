@@ -1,6 +1,5 @@
 import { HeroSection } from "@/components/landing/hero-section"
 import { FeaturesSection } from "@/components/landing/features-section"
-// لاحظ: تأكد من مسار الكورسات (هل هو في sections أم landing؟)
 import { CoursesSection } from "@/components/landing/courses-section"
 import { AboutSection } from "@/components/landing/about-section"
 import { TestimonialsSection } from "@/components/landing/testimonials-section"

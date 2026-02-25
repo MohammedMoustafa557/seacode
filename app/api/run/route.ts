@@ -1,33 +1,8 @@
 // app/api/run/route.ts
 import { NextResponse } from "next/server";
 
-// خريطة لضبط إصدارات اللغات (يمكن تعديلها حسب الحاجة)
-const LANGUAGE_VERSIONS: Record<string, string> = {
-    javascript: "18.15.0",
-    typescript: "5.0.3",
-    python: "3.10.0",
-    java: "15.0.2",
-    csharp: "6.12.0",
-    php: "8.2.3",
-    cpp: "10.2.0",
-    go: "1.16.2",
-    rust: "1.68.2",
-};
-
-// خريطة لتحويل أسماء اللغات من المحرر إلى أسماء Piston
-const LANGUAGE_MAP: Record<string, string> = {
-    javascript: "javascript",
-    typescript: "typescript",
-    html: "html", // HTML لا يعمل كمترجم، بل كمعاينة (سنعالج هذا في الفرونت إند)
-    css: "css",
-    python: "python",
-    java: "java",
-    csharp: "csharp",
-    php: "php",
-    cpp: "c++",
-    go: "go",
-    rust: "rust",
-};
+// نفس الرابط الثابت المستخدم في code-executor (Chat AI)
+const RUNNER_URL = "https://seacode-runner.onrender.com/execute";
 
 export async function POST(req: Request) {
     try {
@@ -38,37 +13,28 @@ export async function POST(req: Request) {
             return NextResponse.json({ output: "HTML/CSS runs in the browser preview." });
         }
 
-        const runtimeLanguage = LANGUAGE_MAP[language] || language;
-        const version = LANGUAGE_VERSIONS[runtimeLanguage] || "*";
-
-        // إرسال الكود إلى Piston API (خدمة تنفيذ الأكواد)
-        const response = await fetch("https://emkc.org/api/v2/piston/execute", {
+        const response = await fetch(RUNNER_URL, {
             method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-                language: runtimeLanguage,
-                version: version,
-                files: [
-                    {
-                        content: code,
-                    },
-                ],
-            }),
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ language, code }),
         });
 
         const data = await response.json();
 
-        if (data.run) {
-            // دمج المخرجات (stdout) والأخطاء (stderr)
-            const output = data.run.output || data.message || "No output";
-            return NextResponse.json({ output });
-        } else {
-            return NextResponse.json({ output: "Error executing code" }, { status: 500 });
+        if (data.output !== undefined) {
+            return NextResponse.json({ output: data.output });
         }
-
+        const msg = data.error || data.message || (response.ok ? "No output" : `HTTP ${response.status}`);
+        if (!response.ok) {
+            console.error("[api/run] Runner error:", msg);
+            return NextResponse.json({ output: msg }, { status: 500 });
+        }
+        return NextResponse.json({ output: msg || "Execution completed (no output)." });
     } catch (error: any) {
-        return NextResponse.json({ output: `Server Error: ${error.message}` }, { status: 500 });
+        console.error("[api/run] Exception:", error?.message);
+        return NextResponse.json(
+            { output: `Server Error: ${error.message}` },
+            { status: 500 }
+        );
     }
 }

@@ -77,7 +77,7 @@ export function RealIDE({ initialCode, onSendMessage }: RealIDEProps) {
                 .eq('user_id', user.id)
                 .order('created_at', { ascending: false })
                 .limit(1)
-                .single();
+                .maybeSingle();
             if(data) setSavedCode(data.code);
         };
         fetchSaved();
