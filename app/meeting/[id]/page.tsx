@@ -22,7 +22,7 @@ import {
   useRoomContext,
   useParticipants,
   Chat,
-  ControlBar,
+  TrackToggle,
   useLocalParticipant
 } from "@livekit/components-react";
 import { Track, RoomEvent, RemoteParticipant, Participant } from "livekit-client";
@@ -281,10 +281,9 @@ function CustomControls({ activeSidebar, onToggleSidebar }: any) {
   return (
       <div className="flex items-center gap-2 bg-zinc-900/90 backdrop-blur p-2 rounded-full border border-white/10 shadow-xl">
         {/* أزرار التحكم الافتراضية (مايك وكاميرا) */}
-        <ControlBar
-            variation="minimal"
-            controls={{ microphone: true, camera: true, screenShare: true, chat: false, leave: false }}
-        />
+        <TrackToggle source={Track.Source.Microphone} />
+        <TrackToggle source={Track.Source.Camera} />
+        <TrackToggle source={Track.Source.ScreenShare} />
 
         <div className="w-px h-6 bg-white/20 mx-1" />
 
