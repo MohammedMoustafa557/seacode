@@ -234,3 +234,34 @@ export interface Analytics {
   courseCompletionRate: number
   averageRating: number
 }
+
+export interface Tournament {
+  id: string
+  title: string
+  description: string
+  start_time: string
+  status: "open" | "active" | "completed"
+  instructor_id: string
+  created_at: string
+  timer_end?: string
+}
+
+export interface TournamentParticipant {
+  id: string
+  tournament_id: string
+  user_id: string
+  status: "registered" | "eliminated" | "winner"
+  score: number
+}
+
+export interface TournamentMatch {
+  id: string
+  tournament_id: string
+  player1_id: string
+  player2_id: string;
+  winner_id?: string;
+  round: number;
+  status: "pending" | "in_progress" | "completed";
+  start_time?: string;
+  end_time?: string;
+}
