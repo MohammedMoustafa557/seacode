@@ -188,3 +188,4 @@ export function Sidebar({ className, onClose, user: propUser }: SidebarProps) {
       </aside>
   );
 }
+// Force Vercel to update 1.0
