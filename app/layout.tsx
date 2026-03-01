@@ -5,6 +5,7 @@ import { Analytics } from "@vercel/analytics/next"
 import { AuthProvider } from "@/contexts/auth-context"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/toaster"
+import { Toaster as SonnerToaster } from "sonner" // 👈 ضفنا مكتبة Sonner هنا
 import { cn } from "@/lib/utils"
 import "./globals.css"
 import { ModeToggle } from "./mode-toggle"
@@ -63,7 +64,8 @@ export default function RootLayout({
                         <ModeToggle />
                     </div>
 
-                    <Toaster />
+                    <Toaster /> {/* بتاع Shadcn الأساسي */}
+                    <SonnerToaster position="top-center" richColors /> {/* 👈 ضفنا شاشة عرض Sonner هنا */}
                 </ThemeProvider>
             </CodeProvider>
         </AuthProvider>

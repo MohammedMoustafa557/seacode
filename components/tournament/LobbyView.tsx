@@ -4,10 +4,10 @@ import { useEffect, useState } from "react";
 import { Tournament } from "@/components/tournament/types";
 import { createClient } from "@/utils/supabase/client";
 import { TournamentCard } from "./TournamentCard";
-import { joinTournament, getMyMatch } from "@/app/tournament/actions";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
+import { joinTournament, getLiveMatch } from "@/app/tournament/actions"; // 👈 غيرنا getMyMatch لـ getLiveMatch
 
 export function LobbyView({
   initialTournaments,
@@ -72,19 +72,31 @@ export function LobbyView({
     }
   };
 
-  const handleEnter = async (id: string) => {
-      setIsLoading(id);
-      toast.loading("Finding your match...");
-      const match = await getMyMatch(id);
-      toast.dismiss();
-      setIsLoading(null);
+    const handleEnter = async (id: string) => {
+        setIsLoading(id);
+        console.log("🔍 Searching for LIVE match in tournament:", id);
+        toast.loading("Tuning into the live arena...");
 
-      if (match) {
-          router.push(`/tournament/arena/${match.id}`);
-      } else {
-          toast.error("Match not found. Please wait or contact instructor.");
-      }
-  };
+        try {
+            // 👈 هنا بنجيب الماتش اللي شغال دلوقتي للكل
+            const liveMatch = await getLiveMatch(id);
+
+            toast.dismiss();
+            setIsLoading(null);
+
+            if (liveMatch && liveMatch.id) {
+                toast.success("Entering Arena!");
+                router.push(`/tournament/arena/${liveMatch.id}`);
+            } else {
+                toast.error("Tournament has ended or no matches available.");
+            }
+        } catch (err) {
+            console.error("🔥 Error in handleEnter:", err);
+            toast.dismiss();
+            setIsLoading(null);
+            toast.error("Something went wrong while entering arena.");
+        }
+    };
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
