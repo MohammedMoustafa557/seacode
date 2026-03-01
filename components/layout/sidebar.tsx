@@ -23,7 +23,8 @@ import {
   LogOut,
   Compass,
   Bot,
-  ClipboardCheck // ✅ 1. استيراد أيقونة التصحيح
+  ClipboardCheck,
+  Trophy
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth, type UserRole } from "@/contexts/auth-context";
@@ -45,6 +46,7 @@ const navItemsByRole: Record<
     // { href: "/ai-tutor", label: "AI Tutor", icon: Bot },
     { href: "/tracks", label: "Explore Tracks", icon: Compass },
     { href: "/roadmap", label: "Roadmap", icon: Map },
+    { href: "/tournament", label: "Code Challenge", icon: Trophy },
     { href: "/community", label: "Community", icon: Users },
     { href: "/workspace", label: "Workspace", icon: Code2 },
     { href: "/portfolio", label: "Portfolio", icon: FileText },
@@ -56,6 +58,7 @@ const navItemsByRole: Record<
     { href: "/instructor/tracks", label: "Manage Tracks", icon: Library },
     { href: "/instructor/students", label: "Students", icon: GraduationCap },
     { href: "/instructor/live-sessions", label: "Live Sessions", icon: Video },
+    { href: "/tournament/admin", label: "Tournaments", icon: Trophy }, // ✅ 3. إضافة صفحة تحكم البطولات للانستركتور
     { href: "/community", label: "Community", icon: Users },
     { href: "/instructor/grading", label: "Grading Center", icon: ClipboardCheck },
     { href: "/instructor/assignments", label: "Assignments", icon: ClipboardList },
