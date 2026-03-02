@@ -6,7 +6,6 @@ import { useRouter, usePathname } from "next/navigation";
 import { Loader2, Menu, Bell, User as UserIcon, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-// 👇 تم إضافة SheetTitle هنا
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
 import {
     DropdownMenu,
@@ -18,8 +17,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import Link from "next/link";
 import { Sidebar } from "@/components/layout/sidebar";
-
 import { GlobalWatcher } from "@/components/layout/global-watcher";
+
+// ✅ استيراد الهوك الخاص بالإشعارات
+import { useFCM } from "@/hooks/use-fcm";
 
 interface AppShellProps {
     children: React.ReactNode;
@@ -35,6 +36,10 @@ export function AppShell({ children, user: propUser }: AppShellProps) {
 
     // الأولوية للمستخدم اللي مبعوت من الصفحة، ثم مستخدم الـ Auth
     const currentUser = propUser || authUser;
+
+    // ✅ تفعيل إشعارات Firebase Cloud Messaging
+    // الهوك ده هيطلب الإذن ويخزن الـ Token في Supabase أوتوماتيك
+    useFCM(currentUser?.id);
 
     useEffect(() => {
         if (!isLoading && !authUser) {
@@ -56,7 +61,6 @@ export function AppShell({ children, user: propUser }: AppShellProps) {
 
     if (!authUser) return null;
 
-    // استخراج البيانات للعرض
     const avatarUrl = currentUser?.avatar_url || currentUser?.user_metadata?.avatar_url || currentUser?.user_metadata?.picture;
     const displayName = currentUser?.full_name || currentUser?.user_metadata?.full_name || currentUser?.user_metadata?.name || "Student";
     const email = currentUser?.email;
@@ -71,16 +75,13 @@ export function AppShell({ children, user: propUser }: AppShellProps) {
                     </Button>
                 </SheetTrigger>
                 <SheetContent side="left" className="p-0 w-64">
-                    {/* 👇 تم إضافة العنوان هنا ومخفي عشان الـ Accessibility */}
                     <SheetTitle className="sr-only">Mobile Navigation Menu</SheetTitle>
-
                     <Sidebar onClose={() => setIsSidebarOpen(false)} />
                 </SheetContent>
             </Sheet>
 
             {/* Desktop Sidebar */}
             <div className="hidden md:block w-64 shrink-0 border-r bg-card h-screen sticky top-0 overflow-y-auto">
-                {/* مررنا الـ currentUser هنا عشان السايدبار يعرض البيانات صح */}
                 <Sidebar user={currentUser} />
             </div>
 
@@ -88,13 +89,17 @@ export function AppShell({ children, user: propUser }: AppShellProps) {
             <div className="flex-1 flex flex-col min-h-screen overflow-hidden">
                 <header className="h-16 border-b bg-card flex items-center justify-between px-6 sticky top-0 z-40">
                     <div className="flex items-center gap-4 md:hidden pl-10">
-                        <span className="font-semibold">Sea Code Academy</span>
+                        <span className="font-semibold text-primary">Sea Code</span>
                     </div>
                     <div className="hidden md:flex items-center text-muted-foreground text-sm">
                         <span className="capitalize">{pathname?.split('/')[1] || 'Dashboard'}</span>
                     </div>
                     <div className="flex items-center gap-4">
-                        <Button variant="ghost" size="icon"><Bell className="h-5 w-5" /></Button>
+                        {/* زر الإشعارات - ممكن نربطه بـ Modal يعرض تاريخ التنبيهات لاحقاً */}
+                        <Button variant="ghost" size="icon" className="relative">
+                            <Bell className="h-5 w-5" />
+                            <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full border-2 border-card"></span>
+                        </Button>
 
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -123,7 +128,6 @@ export function AppShell({ children, user: propUser }: AppShellProps) {
                         </DropdownMenu>
                     </div>
                 </header>
-
 
                 {currentUser?.id && <GlobalWatcher userId={currentUser.id} />}
 

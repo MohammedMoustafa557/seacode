@@ -25,7 +25,8 @@ import {
   Bot,
   ClipboardCheck,
   Trophy,
-  Globe // 👈 ضفنا الأيقونة دي للـ Knowledge Hub
+  Globe,
+  Bell // 👈 ضفنا أيقونة الجرس للإشعارات
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth, type UserRole } from "@/contexts/auth-context";
@@ -44,12 +45,11 @@ const navItemsByRole: Record<
   student: [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { href: "/courses", label: "My Courses", icon: BookOpen },
-    // { href: "/ai-tutor", label: "AI Tutor", icon: Bot },
     { href: "/tracks", label: "Explore Tracks", icon: Compass },
     { href: "/roadmap", label: "Roadmap", icon: Map },
     { href: "/tournament", label: "Code Arena", icon: Trophy },
     { href: "/community", label: "Community", icon: Users },
-    { href: "/arena/community", label: "Knowledge Hub", icon: Globe }, // 👈 تمت الإضافة هنا
+    { href: "/arena/community", label: "Knowledge Hub", icon: Globe },
     { href: "/workspace", label: "Workspace", icon: Code2 },
     { href: "/portfolio", label: "Portfolio", icon: FileText },
     { href: "/settings", label: "Settings", icon: Settings },
@@ -62,7 +62,7 @@ const navItemsByRole: Record<
     { href: "/instructor/live-sessions", label: "Live Sessions", icon: Video },
     { href: "/tournament", label: "Code Arena", icon: Trophy },
     { href: "/community", label: "Community", icon: Users },
-    { href: "/arena/community", label: "Knowledge Hub", icon: Globe }, // 👈 تمت الإضافة هنا
+    { href: "/arena/community", label: "Knowledge Hub", icon: Globe },
     { href: "/instructor/grading", label: "Grading Center", icon: ClipboardCheck },
     { href: "/instructor/assignments", label: "Assignments", icon: ClipboardList },
     { href: "/instructor/messages", label: "Messages", icon: MessageSquare },
@@ -80,11 +80,12 @@ const navItemsByRole: Record<
     { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { href: "/admin/users", label: "User Management", icon: UserCog },
     { href: "/admin/courses", label: "Course Management", icon: BookOpen },
+    { href: "/admin/notifications", label: "Send Broadcast", icon: Bell }, // 👈 الصفحة الجديدة هنا
     { href: "/admin/instructors", label: "Instructors", icon: GraduationCap },
     { href: "/admin/analytics", label: "Analytics", icon: BarChart3 },
     { href: "/admin/payments", label: "Payments", icon: CreditCard },
     { href: "/admin/content", label: "Content", icon: FileText },
-    { href: "/arena/community", label: "Knowledge Hub", icon: Globe }, // 👈 تمت الإضافة هنا
+    { href: "/arena/community", label: "Knowledge Hub", icon: Globe },
     { href: "/admin/settings", label: "Settings", icon: Settings },
     { href: "/tournament", label: "Code Arena", icon: Trophy },
   ],
@@ -133,7 +134,7 @@ export function Sidebar({ className, onClose, user: propUser }: SidebarProps) {
           </div>
 
           {/* Navigation */}
-          <nav className="flex-1 space-y-1 px-3 py-4 overflow-y-auto">
+          <nav className="flex-1 space-y-1 px-3 py-4 overflow-y-auto scrollbar-thin scrollbar-thumb-sidebar-border">
             {navItems.map((item) => {
               const isActive =
                   pathname === item.href || pathname.startsWith(item.href + "/");
@@ -144,14 +145,14 @@ export function Sidebar({ className, onClose, user: propUser }: SidebarProps) {
                       className={cn(
                           "w-full justify-start gap-3",
                           isActive
-                              ? "bg-sidebar-accent text-sidebar-primary font-medium"
-                              : "text-sidebar-foreground/70"
+                              ? "bg-sidebar-accent text-sidebar-primary font-medium shadow-sm"
+                              : "text-sidebar-foreground/70 hover:text-sidebar-foreground"
                       )}
                       asChild
                       onClick={onClose}
                   >
                     <Link href={item.href}>
-                      <item.icon className="h-5 w-5" />
+                      <item.icon className={cn("h-5 w-5", isActive ? "text-sidebar-primary" : "text-muted-foreground")} />
                       {item.label}
                     </Link>
                   </Button>
@@ -161,28 +162,33 @@ export function Sidebar({ className, onClose, user: propUser }: SidebarProps) {
 
           {/* Footer */}
           <div className="border-t border-sidebar-border p-4 space-y-3">
-            <div className="flex items-center gap-3 rounded-lg bg-sidebar-accent/50 p-3 mb-2">
+            <div className="flex items-center gap-3 rounded-lg bg-sidebar-accent/50 p-3 mb-2 border border-sidebar-border/50">
               <Avatar className="h-10 w-10 border border-sidebar-border">
                 <AvatarImage src={displayAvatar} className="object-cover" />
-                <AvatarFallback>{displayName.slice(0, 2).toUpperCase()}</AvatarFallback>
+                <AvatarFallback className="bg-sidebar-primary/10 text-sidebar-primary font-bold">
+                  {displayName.slice(0, 2).toUpperCase()}
+                </AvatarFallback>
               </Avatar>
               <div className="overflow-hidden">
-                <p className="truncate text-sm font-medium text-sidebar-foreground">{displayName}</p>
-                <p className="truncate text-xs text-muted-foreground">{displayEmail}</p>
+                <p className="truncate text-sm font-semibold text-sidebar-foreground">{displayName}</p>
+                <p className="truncate text-[10px] text-muted-foreground uppercase tracking-tight">{displayEmail}</p>
               </div>
             </div>
 
             {levelInfo[role] && (
-                <div className="px-1 py-2">
-                  <p className="text-xs text-sidebar-foreground/70">
-                    {levelInfo[role]!.label}: <span className="font-semibold text-sidebar-primary">{levelInfo[role]!.value}</span>
+                <div className="px-1 py-1">
+                  <p className="text-[11px] text-sidebar-foreground/60 uppercase font-bold tracking-wider">
+                    {levelInfo[role]!.label}
+                  </p>
+                  <p className="text-sm font-semibold text-sidebar-primary">
+                    {levelInfo[role]!.value}
                   </p>
                 </div>
             )}
 
             <Button
                 variant="ghost"
-                className="w-full justify-start text-red-500 hover:text-red-600 hover:bg-red-50"
+                className="w-full justify-start text-red-500 hover:text-red-600 hover:bg-red-500/10 transition-colors"
                 onClick={() => signOut()}
             >
               <LogOut className="mr-2 h-4 w-4" />
@@ -193,4 +199,3 @@ export function Sidebar({ className, onClose, user: propUser }: SidebarProps) {
       </aside>
   );
 }
-// Force Vercel to update 1.1
