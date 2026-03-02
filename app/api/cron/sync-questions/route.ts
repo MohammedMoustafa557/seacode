@@ -1,110 +1,128 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server'; // 👈 ضفنا NextRequest هنا
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { createClient } from '@supabase/supabase-js';
 
-// Initialize Gemini
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || 'dummy_key_for_build');
+const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+const genAI = new GoogleGenerativeAI(apiKey || 'dummy_key');
 
 async function processWithAI(content: string, title: string) {
     try {
-        if (process.env.GEMINI_API_KEY === 'dummy_key_for_build' || !process.env.GEMINI_API_KEY) {
-             return {
-                 title_ar: title + ' (مترجم)',
-                 summary_ar: 'ملخص تجريبي للحل باللغة العربية. (AI Processing Mocked)'
-             }
-        }
-        const model = genAI.getGenerativeModel({
-            model: "gemini-1.5-flash",
-            systemInstruction: "Act as a Senior Software Engineer translating technical content for an Arabic audience. Your tone should be professional, educational, and accurate."
-        });
+        if (!apiKey || apiKey === 'dummy_key') return { title_ar: title, summary_ar: "Mocked" };
+        const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
         const prompt = `
-            Please process the following technical question/solution:
-
-            1. Translate the title into professional Arabic.
-            2. Provide a concise 2-sentence "Solution Summary" in Arabic (TL;DR).
-
-            CRITICAL RULES FOR TRANSLATION:
-            - Keep programming terms (like React, Hook, Middleware, API, Database, Component, etc.) in English or transliterated.
-            - DO NOT translate technical terms literally (e.g., do not translate 'Hook' to 'خُطّاف').
-            - The tone must be professional and educational for Arabic developers.
-
-            Format the output strictly as a JSON object with two keys:
-            {
-              "title_ar": "...",
-              "summary_ar": "..."
-            }
-
+            Act as a Senior Engineer at SeaCode. Translate this title and summarize the content.
+            Keep technical terms in English.
+            Return ONLY JSON: {"title_ar": "...", "summary_ar": "..."}
             Title: ${title}
             Content: ${content.substring(0, 1500)}
         `;
         const result = await model.generateContent(prompt);
-        const responseText = result.response.text();
-        const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-        if (jsonMatch) {
-             return JSON.parse(jsonMatch[0]);
-        }
-        return { title_ar: title, summary_ar: "Could not generate summary." };
+        let text = result.response.text();
+        text = text.replace(/```json/g, "").replace(/```/g, "").trim();
+        const jsonMatch = text.match(/\{[\s\S]*\}/);
+        return jsonMatch ? JSON.parse(jsonMatch[0]) : { title_ar: title, summary_ar: "تعذر التلخيص" };
     } catch (e) {
-        console.error("AI Processing Error:", e);
-        return { title_ar: title, summary_ar: "Error generating summary." };
+        return { title_ar: title, summary_ar: "خطأ بالذكاء الاصطناعي" };
     }
 }
 
-export async function GET() {
+// 👈 خلينا الدالة تستقبل request عشان نقرأ منه كلمة السر
+export async function GET(request: NextRequest) {
     try {
-        console.log("Starting cron job: sync-questions");
+        // 🛡️ بداية كود الحماية (Security Check) 🛡️
+        const authHeader = request.headers.get('authorization');
 
-        // 1. Fetch from Stack Overflow
-        // We fetch questions with 'react' tag sorted by creation date
-        const soResponse = await fetch('https://api.stackexchange.com/2.3/questions?order=desc&sort=creation&tagged=react&site=stackoverflow&filter=!nNPvSNdWme');
-        let soQuestions = [];
-        if (soResponse.ok) {
-            const data = await soResponse.json();
-            soQuestions = data.items || [];
-        } else {
-             console.error("Stack overflow API error", await soResponse.text());
+        // لو إحنا على سيرفر حقيقي (Production) وكلمة السر مش مطابقة، ارفض الطلب
+        if (process.env.NODE_ENV === 'production' && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+            console.warn("⚠️ تم صد محاولة غير مصرح بها لتشغيل الـ Cron Job!");
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+        // 🛡️ نهاية كود الحماية 🛡️
+
+        console.log("🚀 Starting SeaCode Ultimate Sync (SO, GitHub, Reddit)...");
+        const headers = { 'User-Agent': 'SeaCode-Academy-App' };
+
+        // 1. Stack Overflow (5 أسئلة)
+        const soQuestionsUrl = 'https://api.stackexchange.com/2.3/questions?order=desc&sort=hot&tagged=react&site=stackoverflow&filter=!6WPI71-zZ(96v&pagesize=5';
+        const soRes = await fetch(soQuestionsUrl);
+        const soQuestions = soRes.ok ? (await soRes.json()).items : [];
+        const soIds = soQuestions.map((q: any) => q.question_id).join(';');
+        let soAnswers: any[] = [];
+        if (soIds) {
+            const ansRes = await fetch(`https://api.stackexchange.com/2.3/questions/${soIds}/answers?order=desc&sort=votes&site=stackoverflow&filter=!nNPvSNdWme`);
+            if (ansRes.ok) soAnswers = (await ansRes.json()).items || [];
         }
 
-        // 2. Fetch from Dev.to
-        const devtoResponse = await fetch('https://dev.to/api/articles?tag=react&top=1&per_page=10');
-        let devtoArticles = [];
-        if (devtoResponse.ok) {
-            devtoArticles = await devtoResponse.json();
-        } else {
-             console.error("Dev.to API error", await devtoResponse.text());
-        }
+        const soDataFull = soQuestions.map((q: any) => {
+            const qAnswers = soAnswers.filter(a => a.question_id === q.question_id);
+            // تحسين شكل عرض الإجابات بـ Markdown Blockquotes
+            const answersText = qAnswers.slice(0, 2).map(a =>
+                `\n\n---\n> 👤 **الحل بواسطة ( ${a.owner.display_name} )**:\n> \n> ${a.body_markdown?.replace(/\n/g, '\n> ') || a.body}`
+            ).join('');
 
-        // Process SO Data
-        const parsedSoData = soQuestions.slice(0, 10).map((q: any) => ({
-            external_id: `so_${q.question_id}`,
-            platform: 'stackoverflow',
-            title_en: q.title,
-            content_en: q.body_markdown || q.body || 'No content provided',
-            tags: q.tags || [],
-            source_url: q.link,
-            author_name: q.owner?.display_name,
-            published_at: new Date(q.creation_date * 1000).toISOString(),
-            image_url: q.owner?.profile_image
+            return {
+                external_id: `so_${q.question_id}`,
+                platform: 'stackoverflow',
+                title_en: q.title,
+                content_en: `## وصف المشكلة:\n${q.body_markdown || q.title}\n\n${answersText || '\n\n*لا توجد إجابات بعد.*'}`,
+                tags: q.tags || ['react'],
+                source_url: q.link,
+                author_name: q.owner?.display_name,
+                published_at: new Date(q.creation_date * 1000).toISOString(),
+                image_url: q.owner?.profile_image
+            };
+        });
+
+        // 2. GitHub Issues (5 مشاكل)
+        const ghIssuesUrl = 'https://api.github.com/search/issues?q=label:bug+language:javascript+comments:>0+state:closed&sort=updated&order=desc&per_page=5';
+        const ghRes = await fetch(ghIssuesUrl, { headers });
+        const ghIssues = ghRes.ok ? (await ghRes.json()).items : [];
+
+        const ghDataFull = await Promise.all(ghIssues.map(async (issue: any) => {
+            const commentsRes = await fetch(issue.comments_url, { headers });
+            const comments = commentsRes.ok ? await commentsRes.json() : [];
+            // تحسين شكل عرض التعليقات
+            const commentsText = comments.slice(0, 2).map((c: any) =>
+                `\n\n---\n> 💬 **تعليق من ( ${c.user.login} )**:\n> \n> ${c.body.replace(/\n/g, '\n> ')}`
+            ).join('');
+
+            return {
+                external_id: `gh_issue_${issue.id}`,
+                platform: 'github_discussions',
+                title_en: issue.title,
+                content_en: `## وصف المشكلة:\n${issue.body || 'بدون وصف'}\n\n${commentsText}`,
+                tags: ['github', 'bug', 'javascript'],
+                source_url: issue.html_url,
+                author_name: issue.user?.login,
+                published_at: new Date(issue.closed_at).toISOString(),
+                image_url: issue.user?.avatar_url
+            };
         }));
 
-        // Process Dev.to Data
-        const parsedDevtoData = devtoArticles.map((a: any) => ({
-            external_id: `devto_${a.id}`,
-            platform: 'devto',
-            title_en: a.title,
-            content_en: a.description || 'No content provided', // Using description since full body might require individual requests, but keeping it simple for now
-            tags: a.tag_list || [],
-            source_url: a.url,
-            author_name: a.user?.name,
-            published_at: new Date(a.published_at).toISOString(),
-            image_url: a.cover_image || a.social_image
-        }));
+        // 3. Reddit (أقوى مصدر للسوشيال ميديا البرمجية - 5 بوستات)
+        const redditUrl = 'https://www.reddit.com/r/reactjs/hot.json?limit=5';
+        const redditRes = await fetch(redditUrl, { headers });
+        const redditPosts = redditRes.ok ? (await redditRes.json()).data.children : [];
 
-        const combinedData = [...parsedSoData, ...parsedDevtoData];
+        const redditDataFull = redditPosts.map(({ data: post }: any) => {
+            return {
+                external_id: `reddit_${post.id}`,
+                platform: 'reddit_tech',
+                title_en: post.title,
+                content_en: `## النقاش:\n${post.selftext || '*نقاش بدون وصف، اضغط على الرابط الأصلي للمزيد*'}\n\n---\n> 🔗 **للاطلاع على التعليقات في Reddit:**\n> [اضغط هنا للذهاب للبوست](${post.url})`,
+                tags: ['reddit', 'react', 'discussion'],
+                source_url: `https://reddit.com${post.permalink}`,
+                author_name: post.author,
+                published_at: new Date(post.created_utc * 1000).toISOString(),
+                image_url: null
+            };
+        });
+
+        // دمج البيانات (15 سؤال في الضربة الواحدة)
+        const combinedData = [...soDataFull, ...ghDataFull, ...redditDataFull];
 
         const enrichedData = [];
         for (const item of combinedData) {
-            // Process with AI one by one (could be parallelized but keep it simple to avoid rate limits)
             const aiResults = await processWithAI(item.content_en, item.title_en);
             enrichedData.push({
                 ...item,
@@ -113,26 +131,17 @@ export async function GET() {
             });
         }
 
-        // Initialize Supabase Client for backend operation (service role or anon if mocked)
-        const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-        const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+        const supabase = createClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL!,
+            process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+        );
 
-        const supabase = createClient(supabaseUrl, supabaseKey);
+        const { error: dbError } = await supabase.from('ExternalKnowledgeHub').upsert(enrichedData, { onConflict: 'external_id' });
+        if (dbError) throw dbError;
 
-        // Batch Upsert
-        const { error: dbError } = await supabase
-            .from('ExternalKnowledgeHub')
-            .upsert(enrichedData, { onConflict: 'external_id' });
-
-        if (dbError) {
-             console.error("Database Upsert Error", dbError);
-             return NextResponse.json({ success: false, error: dbError.message }, { status: 500 });
-        }
-
-        return NextResponse.json({ success: true, count: enrichedData.length, data: enrichedData });
+        return NextResponse.json({ success: true, count: enrichedData.length });
 
     } catch (e: any) {
-        console.error("Cron Error", e);
         return NextResponse.json({ success: false, error: e.message }, { status: 500 });
     }
 }
