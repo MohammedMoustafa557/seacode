@@ -24,7 +24,8 @@ import {
   Compass,
   Bot,
   ClipboardCheck,
-  Trophy
+  Trophy,
+  Globe // 👈 ضفنا الأيقونة دي للـ Knowledge Hub
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth, type UserRole } from "@/contexts/auth-context";
@@ -48,6 +49,7 @@ const navItemsByRole: Record<
     { href: "/roadmap", label: "Roadmap", icon: Map },
     { href: "/tournament", label: "Code Arena", icon: Trophy },
     { href: "/community", label: "Community", icon: Users },
+    { href: "/arena/community", label: "Knowledge Hub", icon: Globe }, // 👈 تمت الإضافة هنا
     { href: "/workspace", label: "Workspace", icon: Code2 },
     { href: "/portfolio", label: "Portfolio", icon: FileText },
     { href: "/settings", label: "Settings", icon: Settings },
@@ -58,8 +60,9 @@ const navItemsByRole: Record<
     { href: "/instructor/tracks", label: "Manage Tracks", icon: Library },
     { href: "/instructor/students", label: "Students", icon: GraduationCap },
     { href: "/instructor/live-sessions", label: "Live Sessions", icon: Video },
-    { href: "/tournament", label: "Code Arena", icon: Trophy }, // ✅ 3. إضافة صفحة تحكم البطولات للانستركتور
+    { href: "/tournament", label: "Code Arena", icon: Trophy },
     { href: "/community", label: "Community", icon: Users },
+    { href: "/arena/community", label: "Knowledge Hub", icon: Globe }, // 👈 تمت الإضافة هنا
     { href: "/instructor/grading", label: "Grading Center", icon: ClipboardCheck },
     { href: "/instructor/assignments", label: "Assignments", icon: ClipboardList },
     { href: "/instructor/messages", label: "Messages", icon: MessageSquare },
@@ -72,7 +75,6 @@ const navItemsByRole: Record<
     { href: "/parent/courses", label: "Enrolled Courses", icon: BookOpen },
     { href: "/parent/feedback", label: "Instructor Feedback", icon: MessageSquare },
     { href: "/parent/settings", label: "Settings", icon: Settings },
-
   ],
   admin: [
     { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -82,6 +84,7 @@ const navItemsByRole: Record<
     { href: "/admin/analytics", label: "Analytics", icon: BarChart3 },
     { href: "/admin/payments", label: "Payments", icon: CreditCard },
     { href: "/admin/content", label: "Content", icon: FileText },
+    { href: "/arena/community", label: "Knowledge Hub", icon: Globe }, // 👈 تمت الإضافة هنا
     { href: "/admin/settings", label: "Settings", icon: Settings },
     { href: "/tournament", label: "Code Arena", icon: Trophy },
   ],
@@ -190,4 +193,4 @@ export function Sidebar({ className, onClose, user: propUser }: SidebarProps) {
       </aside>
   );
 }
-// Force Vercel to update 1.0
+// Force Vercel to update 1.1
