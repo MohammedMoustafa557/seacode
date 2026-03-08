@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/contexts/auth-context";
+import { VideoPresets } from "livekit-client";
 import {
   Loader2, AlertTriangle, UserPlus, Users, MessageSquare, LogOut, X, Ban
 } from "lucide-react";
@@ -177,7 +178,18 @@ export default function MeetingPage() {
               style={{ height: "100%", display: "flex", flexDirection: "column" }}
               onDisconnected={() => {
                 toast.info("You left the meeting.");
-                router.push(`/workspace`); // توجيه المستخدم بعد الخروج
+                router.push(`/workspace`);
+              }}
+              // 👇 الإعدادات السحرية لتحسين الجودة وتخفيف الضغط على السيرفر 👇
+              videoCaptureDefaults={{
+                resolution: VideoPresets.h720.resolution, // تحديد الكاميرا بـ 720p كحد أقصى
+              }}
+              publishDefaults={{
+                videoSimulcast: true, // بيعمل نسخ خفيفة من الفيديو للطلاب اللي نتهم ضعيف
+                screenShareEncoding: {
+                  maxBitrate: 1500000, // التركيز على جودة الصورة في مشاركة الشاشة للأكواد
+                  maxFramerate: 15,    // تقليل الفريمات في الشير سكرين لأن الأكواد مش محتاجة حركة سريعة
+                },
               }}
           >
             <RoomEvents isInstructor={isInstructor} />
