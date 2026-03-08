@@ -111,7 +111,48 @@ export function LoginForm() {
     };
     await performLogin(emails[demoRole], "demo123");
   };
+  const handleGithubLogin = async () => {
+    setIsLoading(true);
+    setError(null);
 
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'github',
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback`,
+        },
+      });
+
+      if (error) throw error;
+
+    } catch (err: any) {
+      setError(err.message || "Failed to log in with GitHub");
+      setIsLoading(false);
+    }
+  };
+  const handleGoogleLogin = async () => {
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback`,
+          queryParams: {
+            access_type: 'offline',
+            prompt: 'consent',
+          },
+        },
+      });
+
+      if (error) throw error;
+
+    } catch (err: any) {
+      setError(err.message || "Failed to log in with Google");
+      setIsLoading(false);
+    }
+  };
   return (
     <div className="space-y-6">
       {/* Mobile Logo */}
@@ -251,9 +292,11 @@ export function LoginForm() {
 
       <div className="grid grid-cols-2 gap-3">
         <Button
-          variant="outline"
-          className="w-full bg-transparent"
-          onClick={() => alert("Configure Google OAuth in Supabase first")}
+            variant="outline"
+            className="w-full bg-transparent"
+            onClick={handleGoogleLogin}
+            disabled={isLoading}
+            type="button"
         >
            <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24">
              <path fill="currentColor" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -264,9 +307,11 @@ export function LoginForm() {
            Google
         </Button>
         <Button
-          variant="outline"
-          className="w-full bg-transparent"
-          onClick={() => alert("Configure GitHub OAuth in Supabase first")}
+            variant="outline"
+            className="w-full bg-transparent"
+            onClick={handleGithubLogin}
+            disabled={isLoading}
+            type="button"
         >
           <Github className="mr-2 h-4 w-4" />
           GitHub
