@@ -5,11 +5,15 @@ import { Analytics } from "@vercel/analytics/next"
 import { AuthProvider } from "@/contexts/auth-context"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/toaster"
-import { Toaster as SonnerToaster } from "sonner" // 👈 ضفنا مكتبة Sonner هنا
+import { Toaster as SonnerToaster } from "sonner"
 import { cn } from "@/lib/utils"
 import "./globals.css"
 import { ModeToggle } from "./mode-toggle"
 import { CodeProvider } from "@/components/providers/code-context"
+
+// 👇 استيراد الـ Context والـ Wrapper الخاص بالميتنج
+import { MeetingProvider } from "@/contexts/meeting-context"
+import { GlobalMeetingWrapper } from "@/components/meeting/global-meeting-wrapper"
 
 const inter = Inter({
     subsets: ["latin"],
@@ -48,25 +52,29 @@ export default function RootLayout({
                 jetbrainsMono.variable
             )}
         >
-        {/* الترتيب الصحيح للـ Providers */}
         <AuthProvider>
             <CodeProvider>
-                <ThemeProvider
-                    attribute="class"
-                    defaultTheme="system"
-                    enableSystem
-                    disableTransitionOnChange
-                >
-                    {children}
+                {/* 👇 غلفنا التطبيق بالـ MeetingProvider */}
+                <MeetingProvider>
+                    <ThemeProvider
+                        attribute="class"
+                        defaultTheme="system"
+                        enableSystem
+                        disableTransitionOnChange
+                    >
+                        {children}
 
-                    {/* 👇👇 هنا مكان زرار الـ Light/Dark Mode */}
-                    <div className="fixed bottom-4 left-4 z-50">
-                        <ModeToggle />
-                    </div>
+                        {/* 👇 هنا المكون السحري اللي بيعرض الميتنج في الخلفية أو شاشة كاملة */}
+                        <GlobalMeetingWrapper />
 
-                    <Toaster /> {/* بتاع Shadcn الأساسي */}
-                    <SonnerToaster position="top-center" richColors /> {/* 👈 ضفنا شاشة عرض Sonner هنا */}
-                </ThemeProvider>
+                        <div className="fixed bottom-4 left-4 z-50">
+                            <ModeToggle />
+                        </div>
+
+                        <Toaster />
+                        <SonnerToaster position="top-center" richColors />
+                    </ThemeProvider>
+                </MeetingProvider>
             </CodeProvider>
         </AuthProvider>
 

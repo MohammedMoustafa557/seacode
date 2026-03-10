@@ -224,3 +224,38 @@
 .remote-selection {
   background-color: rgba(255, 204, 0, 0.3);
 }
+
+/* =========================================
+   LiveKit Custom Styles (Global Meeting)
+   ========================================= */
+.lk-control-bar {
+  background-color: hsl(var(--card)) !important;
+  border: 1px solid hsl(var(--border)) !important;
+  padding: 0.5rem !important;
+  border-radius: 9999px !important;
+}
+.lk-chat {
+  background-color: hsl(var(--card)) !important;
+  border-left: 1px solid hsl(var(--border));
+}
+.lk-chat-header, .lk-chat-entry {
+  background-color: transparent !important;
+}
+/* إجبار شبكة الفيديو والأعضاء على احترام الحاوية الخاصة بهم */
+.lk-grid-layout {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.lk-participant-tile {
+  border-radius: 1rem !important; /* عشان ياخد نفس حواف الصندوق */
+  overflow: hidden !important;
+}
+
+/* إخفاء الأفاتار العائم بره الشاشة لو LiveKit حاول يطلعه */
+.lk-focus-layout {
+  width: 100% !important;
+  height: 100% !important;
+}
