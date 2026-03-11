@@ -259,3 +259,47 @@
   width: 100% !important;
   height: 100% !important;
 }
+
+/* =========================================
+   LiveKit Strict Overrides (إخفاء الأفاتار الافتراضي)
+   ========================================= */
+
+/* إخفاء الأفاتار الرمادي الافتراضي والاسم بتاع LiveKit في كل مكان للأبد */
+.lk-avatar,
+.lk-participant-metadata,
+.lk-focus-toggle-button,
+.lk-connection-quality {
+  display: none !important;
+}
+
+/* إجبار الفيديو (كاميرا أو شير سكرين) إنه يملى الشاشة وميصغرش أبداً */
+.lk-video-container,
+.lk-participant-tile video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+}
+
+/* =========================================
+   LiveKit Strict Overrides (إخفاء الأفاتار الافتراضي والبيانات نهائياً)
+   ========================================= */
+
+.lk-participant-placeholder,
+.lk-participant-placeholder * svg,
+.lk-avatar,
+.lk-participant-metadata,
+.lk-focus-toggle-button,
+.lk-connection-quality {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.lk-participant-tile {
+  background-color: transparent !important;
+}
