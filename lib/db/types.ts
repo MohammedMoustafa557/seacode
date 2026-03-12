@@ -103,6 +103,41 @@ export interface Submission {
   gradedBy?: string
 }
 
+export interface Event {
+  id: string
+  instructor_id: string
+  title: string
+  description: string
+  cover_image: string
+  scheduled_at: string
+  level: "Beginner" | "Intermediate" | "Advanced"
+  max_attendees: number
+  status: "upcoming" | "live" | "completed"
+  livekit_room_id?: string | null
+  created_at: string
+
+  // Joined fields
+  instructor?: {
+    id: string
+    full_name: string
+    avatar_url?: string
+  }
+  _count?: {
+    registrations: number
+  }
+}
+
+export interface EventRegistration {
+  id: string
+  event_id: string
+  user_id?: string | null
+  guest_name: string
+  guest_email: string
+  guest_phone?: string | null
+  attended: boolean
+  created_at: string
+}
+
 export interface LiveSession {
   id: string
   courseId: string
