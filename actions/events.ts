@@ -7,8 +7,8 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js"
 // Helper to get an admin client to bypass RLS for specific operations like guest registration updates
 function getAdminClient() {
   return createSupabaseClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!
   )
 }
 
@@ -23,10 +23,10 @@ export async function createEvent(formData: FormData) {
 
   // Verify instructor role
   const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single()
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single()
 
   if (profile?.role !== "instructor" && profile?.role !== "admin") {
     throw new Error("Only instructors can create events")
@@ -44,19 +44,19 @@ export async function createEvent(formData: FormData) {
   }
 
   const { data, error } = await supabase
-    .from("events")
-    .insert({
-      instructor_id: user.id,
-      title,
-      description,
-      cover_image,
-      scheduled_at,
-      level,
-      max_attendees: isNaN(max_attendees) ? null : max_attendees,
-      status: "upcoming"
-    })
-    .select()
-    .single()
+      .from("events")
+      .insert({
+        instructor_id: user.id,
+        title,
+        description,
+        cover_image,
+        scheduled_at,
+        level,
+        max_attendees: isNaN(max_attendees) ? null : max_attendees,
+        status: "upcoming"
+      })
+      .select()
+      .single()
 
   if (error) {
     console.error("Error creating event:", error)
@@ -78,10 +78,10 @@ export async function getInstructorEvents() {
   }
 
   const { data, error } = await supabase
-    .from("events")
-    .select("*")
-    .eq("instructor_id", user.id)
-    .order("scheduled_at", { ascending: false })
+      .from("events")
+      .select("*")
+      .eq("instructor_id", user.id)
+      .order("scheduled_at", { ascending: false })
 
   if (error) {
     console.error("Error fetching instructor events:", error)
@@ -96,10 +96,10 @@ export async function getUpcomingEvents() {
 
   try {
     const { data, error } = await supabase
-      .from("events")
-      .select("*, instructor:instructor_id(id, full_name, avatar_url), registrations:event_registrations(count)")
-      .eq("status", "upcoming")
-      .order("scheduled_at", { ascending: true })
+        .from("events")
+        .select("*, instructor:instructor_id(id, full_name, avatar_url), registrations:event_registrations(count)")
+        .eq("status", "upcoming")
+        .order("scheduled_at", { ascending: true })
 
     if (error) {
       console.error("Error fetching upcoming events:", error)
@@ -125,10 +125,10 @@ export async function getEventById(id: string) {
   const supabase = await createClient()
 
   const { data, error } = await supabase
-    .from("events")
-    .select("*, instructor:instructor_id(id, full_name, avatar_url)")
-    .eq("id", id)
-    .single()
+      .from("events")
+      .select("*, instructor:instructor_id(id, full_name, avatar_url)")
+      .eq("id", id)
+      .single()
 
   if (error) {
     console.error("Error fetching event by id:", error)
@@ -148,10 +148,10 @@ export async function getEventRegistrations(eventId: string) {
 
   // Check if instructor owns the event
   const { data: event } = await supabase
-    .from("events")
-    .select("instructor_id")
-    .eq("id", eventId)
-    .single()
+      .from("events")
+      .select("instructor_id")
+      .eq("id", eventId)
+      .single()
 
   if (event?.instructor_id !== user.id) {
     // Only allow instructor to see their own registrations
@@ -159,10 +159,10 @@ export async function getEventRegistrations(eventId: string) {
   }
 
   const { data, error } = await supabase
-    .from("event_registrations")
-    .select("*")
-    .eq("event_id", eventId)
-    .order("created_at", { ascending: false })
+      .from("event_registrations")
+      .select("*")
+      .eq("event_id", eventId)
+      .order("created_at", { ascending: false })
 
   if (error) {
     console.error("Error fetching registrations:", error)
@@ -184,28 +184,37 @@ export async function registerForEvent(formData: FormData) {
     throw new Error("Missing required fields")
   }
 
+  // 🟢 الفحص الذكي: هل الطالب مسجل مسبقاً بنفس الإيميل؟
+  const { data: existingReg } = await supabase
+      .from("event_registrations")
+      .select("id")
+      .eq("event_id", event_id)
+      .eq("guest_email", guest_email)
+      .maybeSingle()
+
+  if (existingReg) {
+    throw new Error("لقد قمت بالتسجيل في هذه الورشة مسبقاً! 🎁 لا داعي للتسجيل مرة أخرى.")
+  }
+
   // Try to find if user is logged in
   const { data: { session } } = await supabase.auth.getSession()
   const user_id = session?.user?.id || null
 
   const { data, error } = await supabase
-    .from("event_registrations")
-    .insert({
-      event_id,
-      user_id,
-      guest_name,
-      guest_email,
-      guest_phone: guest_phone || null
-    })
-    .select()
-    .single()
+      .from("event_registrations")
+      .insert({
+        event_id,
+        user_id,
+        guest_name,
+        guest_email,
+        guest_phone: guest_phone || null
+      })
+      .select()
+      .single()
 
   if (error) {
-    if (error.code === '23505') { // unique violation
-      throw new Error("You are already registered for this event with this email.")
-    }
     console.error("Registration error:", error)
-    throw new Error("Failed to register for event")
+    throw new Error("حدث خطأ أثناء التسجيل، يرجى المحاولة مرة أخرى لاحقاً.")
   }
 
   revalidatePath(`/events/live/${event_id}`)
@@ -222,10 +231,10 @@ export async function startLiveEvent(eventId: string) {
   }
 
   const { data: event } = await supabase
-    .from("events")
-    .select("instructor_id, status")
-    .eq("id", eventId)
-    .single()
+      .from("events")
+      .select("instructor_id, status")
+      .eq("id", eventId)
+      .single()
 
   if (!event || event.instructor_id !== user.id) {
     throw new Error("Unauthorized")
@@ -238,14 +247,14 @@ export async function startLiveEvent(eventId: string) {
   const livekit_room_id = `event_${eventId}`
 
   const { data, error } = await supabase
-    .from("events")
-    .update({
-      status: "live",
-      livekit_room_id
-    })
-    .eq("id", eventId)
-    .select()
-    .single()
+      .from("events")
+      .update({
+        status: "live",
+        livekit_room_id
+      })
+      .eq("id", eventId)
+      .select()
+      .single()
 
   if (error) {
     console.error("Error starting live event:", error)
@@ -267,23 +276,23 @@ export async function endEvent(eventId: string) {
   }
 
   const { data: event } = await supabase
-    .from("events")
-    .select("instructor_id, status")
-    .eq("id", eventId)
-    .single()
+      .from("events")
+      .select("instructor_id, status")
+      .eq("id", eventId)
+      .single()
 
   if (!event || event.instructor_id !== user.id) {
     throw new Error("Unauthorized")
   }
 
   const { data, error } = await supabase
-    .from("events")
-    .update({
-      status: "completed"
-    })
-    .eq("id", eventId)
-    .select()
-    .single()
+      .from("events")
+      .update({
+        status: "completed"
+      })
+      .eq("id", eventId)
+      .select()
+      .single()
 
   if (error) {
     console.error("Error ending event:", error)
@@ -301,10 +310,10 @@ export async function markAttendanceAndRewardXp(registrationId: string) {
   const supabaseAdmin = getAdminClient()
 
   const { data: registration, error: regError } = await supabaseAdmin
-    .from("event_registrations")
-    .select("user_id, attended")
-    .eq("id", registrationId)
-    .single()
+      .from("event_registrations")
+      .select("user_id, attended")
+      .eq("id", registrationId)
+      .single()
 
   if (regError || !registration) {
     console.error("Registration not found:", regError)
@@ -317,9 +326,9 @@ export async function markAttendanceAndRewardXp(registrationId: string) {
 
   // Update attendance
   const { error: updateError } = await supabaseAdmin
-    .from("event_registrations")
-    .update({ attended: true })
-    .eq("id", registrationId)
+      .from("event_registrations")
+      .update({ attended: true })
+      .eq("id", registrationId)
 
   if (updateError) {
     console.error("Error marking attendance:", updateError)
@@ -347,11 +356,11 @@ export async function checkRegistration(eventId: string, email: string) {
   const supabaseAdmin = getAdminClient()
 
   const { data, error } = await supabaseAdmin
-    .from("event_registrations")
-    .select("*")
-    .eq("event_id", eventId)
-    .eq("guest_email", email)
-    .single()
+      .from("event_registrations")
+      .select("*")
+      .eq("event_id", eventId)
+      .eq("guest_email", email)
+      .single()
 
   if (error && error.code !== 'PGRST116') { // not found
     console.error("Error checking registration:", error)

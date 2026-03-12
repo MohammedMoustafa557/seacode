@@ -31,6 +31,8 @@ export default async function PublicEventsPage() {
                                 <img
                                     src={mainInstructor.avatar_url || "/placeholder-user.jpg"}
                                     alt={mainInstructor.full_name}
+                                    fetchPriority="high"
+                                    loading="eager"
                                     className="relative w-40 h-40 md:w-48 md:h-48 rounded-full border-4 border-background object-cover shadow-2xl"
                                 />
                             </div>
