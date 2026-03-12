@@ -26,7 +26,9 @@ import {
   ClipboardCheck,
   Trophy,
   Globe,
-  Bell // 👈 ضفنا أيقونة الجرس للإشعارات
+  Bell,
+  Calendar,
+  PlusCircle
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth, type UserRole } from "@/contexts/auth-context";
@@ -44,6 +46,7 @@ const navItemsByRole: Record<
 > = {
   student: [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { href: "/events", label: "Workshops", icon: Calendar }, // 👈 صفحة الورش للطالب
     { href: "/courses", label: "My Courses", icon: BookOpen },
     { href: "/tracks", label: "Explore Tracks", icon: Compass },
     { href: "/roadmap", label: "Roadmap", icon: Map },
@@ -56,6 +59,8 @@ const navItemsByRole: Record<
   ],
   instructor: [
     { href: "/instructor/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { href: "/events", label: "View Events", icon: Calendar }, // 👈 لمشاهدة الورش الحالية
+    { href: "/instructor/events", label: "Create Event", icon: PlusCircle }, // 👈 لإنشاء ورشة جديدة
     { href: "/instructor/courses", label: "My Courses", icon: BookOpen },
     { href: "/instructor/tracks", label: "Manage Tracks", icon: Library },
     { href: "/instructor/students", label: "Students", icon: GraduationCap },
@@ -80,7 +85,7 @@ const navItemsByRole: Record<
     { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { href: "/admin/users", label: "User Management", icon: UserCog },
     { href: "/admin/courses", label: "Course Management", icon: BookOpen },
-    { href: "/admin/notifications", label: "Send Broadcast", icon: Bell }, // 👈 الصفحة الجديدة هنا
+    { href: "/admin/notifications", label: "Send Broadcast", icon: Bell },
     { href: "/admin/instructors", label: "Instructors", icon: GraduationCap },
     { href: "/admin/analytics", label: "Analytics", icon: BarChart3 },
     { href: "/admin/payments", label: "Payments", icon: CreditCard },

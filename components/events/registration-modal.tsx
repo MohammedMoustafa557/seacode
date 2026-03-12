@@ -115,6 +115,9 @@ export function RegistrationModal({
                 <DialogDescription className="text-base">
                   Reserve your spot for <span className="text-foreground font-medium">{event.title}</span>. No account required.
                 </DialogDescription>
+                <div className="mt-3 inline-flex items-center gap-2 bg-primary/10 text-primary text-sm font-medium px-3 py-1.5 rounded-lg border border-primary/20">
+                  🎁 Register now to claim your 20% discount code!
+                </div>
               </DialogHeader>
             </div>
 
