@@ -10,6 +10,9 @@ import { ActiveCourses } from "@/components/dashboard/active-courses";
 import { Leaderboard } from "@/components/dashboard/leaderboard";
 import { UpcomingLiveSessionCard } from "@/components/dashboard/upcoming-live-session-card";
 
+// 🎯 استيراد البانر التسويقي للورش المجانية
+import { DashboardEventBanner } from "@/components/events/dashboard-event-banner";
+
 // ✅ استيراد الروبوت العائم
 import { FloatingAITutor } from "@/components/dashboard/floating-ai-tutor";
 
@@ -50,6 +53,9 @@ export default async function DashboardPage() {
   return (
       <AppShell user={userData}>
         <div className="space-y-6 relative">
+
+          {/* 🎯 القنبلة التسويقية: بانر الورش المجانية (يظهر فقط لو في ورشة والطالب مش مسجل) */}
+          <DashboardEventBanner />
 
           {/* نمرر userData المعدل والمضمون */}
           <DashboardHero user={userData as any} />
