@@ -6,9 +6,12 @@ import {
     PhoneOff, Mic, Video as VideoIcon, Settings,
     ChevronLeft, X, Send, Smile, UserPlus,
     Maximize, Minimize, MinusSquare, LogOut,
-    MessageSquare, Users, Ban, Hand
+    MessageSquare, Users, Ban, Hand, Disc
 } from "lucide-react";
 import { toast } from "sonner";
+
+// Custom Hooks
+import { useMeetingRecorder } from "@/hooks/use-meeting-recorder";
 
 // LiveKit Imports
 import {
@@ -33,6 +36,7 @@ export function MeetingInterface({ isInstructor }: { isInstructor: boolean }) {
     const participants = useParticipants();
     const { localParticipant } = useLocalParticipant();
     const { send } = useChat();
+    const { isRecording, startRecording, stopRecording } = useMeetingRecorder();
 
     // حالة الشريط الجانبي (مخفي افتراضياً على الموبايل، ومفتوح على الديسكتوب)
     const [activeSidebar, setActiveSidebar] = useState<"chat" | "participants" | null>(null);
@@ -182,6 +186,28 @@ export function MeetingInterface({ isInstructor }: { isInstructor: boolean }) {
 
                             {/* شريط التحكم السفلي (معدل للموبايل) */}
                             <div className="flex justify-center items-center gap-2 sm:gap-4 pointer-events-auto mb-2 flex-wrap">
+                                {isInstructor && (
+                                    <button
+                                        onClick={async () => {
+                                            if (isRecording) {
+                                                stopRecording();
+                                                toast.success("تم إيقاف التسجيل وحفظ الملف بنجاح");
+                                            } else {
+                                                try {
+                                                    await startRecording();
+                                                    toast.success("بدأ تسجيل المحاضرة...");
+                                                } catch (err) {
+                                                    toast.error("حدث خطأ أثناء بدء التسجيل");
+                                                }
+                                            }
+                                        }}
+                                        className={`p-3 sm:p-4 rounded-full backdrop-blur-md text-white border transition-all ${isRecording ? "bg-red-500 border-red-500 animate-pulse hover:bg-red-600" : "bg-zinc-800/80 border-white/10 hover:bg-zinc-700"}`}
+                                        title={isRecording ? "إيقاف التسجيل" : "بدء التسجيل"}
+                                    >
+                                        <Disc className="h-5 w-5 sm:h-6 sm:w-6" />
+                                    </button>
+                                )}
+
                                 <TrackToggle
                                     source={Track.Source.Microphone}
                                     className="p-3 sm:p-4 rounded-full bg-zinc-800/80 hover:bg-zinc-700 backdrop-blur-md text-white border border-white/10 transition-all lk-button-active:!bg-red-500"
