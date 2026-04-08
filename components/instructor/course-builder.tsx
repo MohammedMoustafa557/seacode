@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { DragDropContext, Droppable, Draggable, DropResult } from "@hello-pangea/dnd";
-import { Loader2, Plus, Edit, Video, FileText, CheckCircle2, Save, UploadCloud, Link as LinkIcon, AlertCircle, X, Trash2, GripVertical, ListChecks, Trophy } from "lucide-react";
+import { Loader2, Plus, Edit, Video, FileText, CheckCircle2, Save, UploadCloud, Link as LinkIcon, AlertCircle, X, Trash2, GripVertical, ListChecks, Trophy, Sparkles } from "lucide-react";
+import { generateQuizQuestionsWithAI } from "@/app/actions/quiz-ai-actions";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -487,6 +488,7 @@ const LessonDialog = ({ editingLesson, onClose, onSave }: LessonDialogProps) => 
     const [pdfFile, setPdfFile] = useState<File | null>(null)
     const [uploading, setUploading] = useState(false)
     const [uploadProgress, setUploadProgress] = useState(0)
+    const [isGeneratingAI, setIsGeneratingAI] = useState(false)
     const { user } = useAuth()
 
     useEffect(() => {
@@ -583,6 +585,28 @@ const LessonDialog = ({ editingLesson, onClose, onSave }: LessonDialogProps) => 
         setActiveQuestionIndex(Math.max(0, index - 1));
     };
 
+    const handleGenerateAI = async () => {
+        if (!lessonData?.title) {
+            toast({ title: "Error", description: "Lesson title required to generate context.", variant: 'destructive' });
+            return;
+        }
+
+        setIsGeneratingAI(true);
+        try {
+            const context = lessonData.content_url || lessonData.assignment_description || "";
+            const generatedQs = await generateQuizQuestionsWithAI(lessonData.title, context);
+
+            if (Array.isArray(generatedQs) && generatedQs.length > 0) {
+                setLessonData({ ...lessonData, questions: [...(lessonData.questions || []), ...generatedQs] });
+                toast({ title: "AI Generation Complete", description: `Added ${generatedQs.length} questions.` });
+            }
+        } catch (error: any) {
+            toast({ title: "Generation Failed", description: error.message, variant: 'destructive' });
+        } finally {
+            setIsGeneratingAI(false);
+        }
+    };
+
     const handleSave = async () => {
         if (!lessonData?.title) { toast({ title: "Error", description: "Lesson title required.", variant: 'destructive' }); return; }
         const isQuiz = lessonData.type === 'quiz' || lessonData.type === 'final_exam';
@@ -667,7 +691,13 @@ const LessonDialog = ({ editingLesson, onClose, onSave }: LessonDialogProps) => 
                             <div className="border rounded-lg p-4 bg-muted/20 space-y-4 min-h-[400px]">
                                 <div className="flex items-center justify-between">
                                     <h3 className="font-semibold flex items-center gap-2">{lessonData.type === 'final_exam' ? <Trophy className="w-4 h-4 text-red-500" /> : <ListChecks className="w-4 h-4" />}Questions Manager ({lessonData.questions?.length || 0})</h3>
-                                    <Button size="sm" onClick={addQuestion}><Plus className="w-4 h-4 mr-1" /> Add Question</Button>
+                                    <div className="flex gap-2">
+                                        <Button size="sm" variant="secondary" onClick={handleGenerateAI} disabled={isGeneratingAI}>
+                                            {isGeneratingAI ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Sparkles className="w-4 h-4 mr-1 text-purple-500" />}
+                                            AI Generate
+                                        </Button>
+                                        <Button size="sm" onClick={addQuestion}><Plus className="w-4 h-4 mr-1" /> Add Question</Button>
+                                    </div>
                                 </div>
                                 <div className="flex flex-col md:flex-row gap-4 h-auto md:h-[450px]">
                                     <div className="w-full md:w-1/3 border-r-0 md:border-r border-b md:border-b-0 pb-4 md:pb-0 pr-0 md:pr-2 overflow-y-auto space-y-2">

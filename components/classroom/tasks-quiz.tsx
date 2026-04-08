@@ -9,6 +9,8 @@ import { Label } from "@/components/ui/label";
 import { Loader2, CheckCircle2, XCircle, RefreshCcw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
+import { submitMultiQuestionQuiz } from "@/app/actions/quiz-multi-actions";
+import { useAuth } from "@/contexts/auth-context";
 
 interface Option {
   id: string;
@@ -24,19 +26,38 @@ interface Question {
   sort_order: number;
 }
 
-export function TasksQuiz({ lessonId }: { lessonId: string }) {
+export function TasksQuiz({ lessonId, courseId }: { lessonId: string, courseId: string }) {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loading, setLoading] = useState(true);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
   const [score, setScore] = useState(0);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [previousAttempt, setPreviousAttempt] = useState<boolean>(false);
   const { toast } = useToast();
+  const { user } = useAuth();
 
   useEffect(() => {
     async function fetchQuestions() {
+      if (!user) return;
       try {
         setLoading(true);
-        console.log("Fetching questions for lesson:", lessonId);
+
+        // Check if student already completed this lesson's quiz
+        const { data: progressData } = await supabase
+          .from("lesson_progress")
+          .select("id, score")
+          .eq("lesson_id", lessonId)
+          .eq("user_id", user.id)
+          .maybeSingle();
+
+        if (progressData) {
+            setPreviousAttempt(true);
+            setSubmitted(true);
+            if (progressData.score !== undefined && progressData.score !== null) {
+                setScore(progressData.score);
+            }
+        }
 
         const { data, error } = await supabase
             .from("quiz_questions")
@@ -73,7 +94,10 @@ export function TasksQuiz({ lessonId }: { lessonId: string }) {
     setAnswers((prev) => ({ ...prev, [questionId]: value }));
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (isSubmitting || previousAttempt) return;
+    setIsSubmitting(true);
+
     let calculatedScore = 0;
     let totalScore = 0;
 
@@ -88,26 +112,28 @@ export function TasksQuiz({ lessonId }: { lessonId: string }) {
     });
 
     setScore(calculatedScore);
-    setSubmitted(true);
 
-    if (calculatedScore === totalScore && totalScore > 0) {
-      toast({
-        title: "Perfect Score! 🎉",
-        description: "You answered all questions correctly.",
-        className: "bg-green-500 text-white border-none",
-      });
-    } else {
-      toast({
-        title: "Quiz Completed",
-        description: `You scored ${calculatedScore} out of ${totalScore}.`,
-      });
+    try {
+        await submitMultiQuestionQuiz(lessonId, courseId, calculatedScore, totalScore);
+        setSubmitted(true);
+        setPreviousAttempt(true); // Lock it
+        if (calculatedScore === totalScore && totalScore > 0) {
+          toast({
+            title: "Perfect Score! 🎉",
+            description: "You answered all questions correctly.",
+            className: "bg-green-500 text-white border-none",
+          });
+        } else {
+          toast({
+            title: "Quiz Completed",
+            description: `You scored ${calculatedScore} out of ${totalScore}.`,
+          });
+        }
+    } catch (error: any) {
+        toast({ title: "Submission Error", description: error.message, variant: "destructive" });
+    } finally {
+        setIsSubmitting(false);
     }
-  };
-
-  const handleRetry = () => {
-    setAnswers({});
-    setSubmitted(false);
-    setScore(0);
   };
 
   if (loading) {
@@ -199,15 +225,16 @@ export function TasksQuiz({ lessonId }: { lessonId: string }) {
           {submitted ? (
               <div className="flex items-center gap-4">
                 <div className="text-lg font-bold">
-                  Score: <span className={score === questions.length ? "text-green-600" : "text-primary"}>{score}/{questions.filter(q => q.question_type === 'multiple_choice' || !q.question_type).length}</span>
+                  {previousAttempt && Object.keys(answers).length === 0 && score === 0 ? (
+                      <span className="text-green-600">Quiz Completed</span>
+                  ) : (
+                      <>Score: <span className={score === questions.length ? "text-green-600" : "text-primary"}>{score}/{questions.filter(q => q.question_type === 'multiple_choice' || !q.question_type).length}</span></>
+                  )}
                 </div>
-                <Button variant="outline" onClick={handleRetry} className="gap-2">
-                  <RefreshCcw className="w-4 h-4" /> Retry Quiz
-                </Button>
               </div>
           ) : (
-              <Button onClick={handleSubmit} className="w-full sm:w-auto px-8" disabled={Object.keys(answers).length < questions.length}>
-                Submit Answers
+              <Button onClick={handleSubmit} className="w-full sm:w-auto px-8" disabled={Object.keys(answers).length < questions.length || isSubmitting}>
+                {isSubmitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : "Submit Answers"}
               </Button>
           )}
         </div>

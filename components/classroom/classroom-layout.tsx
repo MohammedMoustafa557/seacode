@@ -1,6 +1,6 @@
 "use client";
 import { FinalExam } from "./final-exam";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -340,6 +340,10 @@ export function ClassroomLayout({
       async (lessonIdToComplete: string): Promise<boolean> => {
         if (!user) return false;
 
+        if (completedLessons.has(lessonIdToComplete)) {
+            return false;
+        }
+
         const { data: existing } = await supabase
             .from("lesson_progress")
             .select("id")
@@ -348,6 +352,11 @@ export function ClassroomLayout({
             .maybeSingle();
 
         if (existing) {
+          setCompletedLessons((prev) => {
+              const newSet = new Set(prev);
+              newSet.add(lessonIdToComplete);
+              return newSet;
+          });
           return false;
         }
 
@@ -369,8 +378,51 @@ export function ClassroomLayout({
 
         return true;
       },
-      [user]
+      [user, completedLessons]
   );
+
+  // Auto-complete logic for Article lessons
+  const articleObserver = useRef<IntersectionObserver | null>(null);
+  const articleEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+      if (activeLesson?.type !== "article") return;
+
+      const element = articleEndRef.current;
+      if (!element) return;
+
+      let timeoutId: NodeJS.Timeout;
+
+      const observer = new IntersectionObserver(
+          (entries) => {
+              if (entries[0].isIntersecting) {
+                  // Wait 2 seconds to ensure they didn't just quickly scroll past
+                  timeoutId = setTimeout(() => {
+                      if (activeLesson?.id && !completedLessons.has(activeLesson.id)) {
+                          handleMarkLessonComplete(activeLesson.id);
+                          toast({ title: "Article Completed", description: "Your progress has been saved automatically." });
+                      }
+                  }, 2000);
+              } else {
+                  // If they scroll back up before 2 seconds, cancel the completion
+                  if (timeoutId) {
+                      clearTimeout(timeoutId);
+                  }
+              }
+          },
+          { threshold: 1.0 }
+      );
+
+      observer.observe(element);
+      articleObserver.current = observer;
+
+      return () => {
+          if (timeoutId) clearTimeout(timeoutId);
+          if (articleObserver.current) {
+              articleObserver.current.disconnect();
+          }
+      };
+  }, [activeLesson, handleMarkLessonComplete, completedLessons, toast]);
 
   const handleExamPassed = async () => {
     if (!activeLesson) return;
@@ -588,18 +640,6 @@ export function ClassroomLayout({
                     style={{ width: `${progressPercentage}%` }}
                 />
               </div>
-              {activeLesson?.type !== "final_exam" && (
-                  <Button
-                      variant="secondary"
-                      size="sm"
-                      className="h-7 ml-4"
-                      onClick={goToNextLesson}
-                      title="Go to the next lesson"
-                  >
-                    Next
-                    <ArrowRight className="h-3 w-3 ml-1.5" />
-                  </Button>
-              )}
             </div>
           </header>
 
@@ -629,7 +669,7 @@ export function ClassroomLayout({
                       </div>
                       <Card className="shadow-sm">
                           <CardContent className="pt-6">
-                              <TasksQuiz lessonId={activeLesson.id} />
+                              <TasksQuiz lessonId={activeLesson.id} courseId={courseId} />
                           </CardContent>
                       </Card>
                   </div>
@@ -689,8 +729,9 @@ export function ClassroomLayout({
                       )}
 
                       {activeLesson.content_url && (
-                          <div className="prose prose-base md:prose-lg dark:prose-invert max-w-none prose-headings:font-serif">
+                          <div className="prose prose-base md:prose-lg dark:prose-invert max-w-none prose-headings:font-serif pb-12">
                                <ReactMarkdown>{activeLesson.content_url}</ReactMarkdown>
+                               <div ref={articleEndRef} className="h-4 w-full" aria-hidden="true" />
                           </div>
                       )}
                   </div>
@@ -854,7 +895,7 @@ export function ClassroomLayout({
                                       Lesson Quiz
                                     </h3>
                                     {activeLesson && (
-                                        <TasksQuiz lessonId={activeLesson.id} />
+                                        <TasksQuiz lessonId={activeLesson.id} courseId={courseId} />
                                     )}
                                   </CardContent>
                                 </Card>
