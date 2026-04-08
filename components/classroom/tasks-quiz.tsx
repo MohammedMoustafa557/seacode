@@ -153,13 +153,38 @@ export function TasksQuiz({ lessonId, courseId }: { lessonId: string, courseId: 
     );
   }
 
+  const totalQuestions = questions.filter(q => q.question_type === 'multiple_choice' || !q.question_type).length;
+
+  if (previousAttempt) {
+      const isPerfect = score === totalQuestions && totalQuestions > 0;
+      return (
+          <div className="flex flex-col items-center justify-center p-8 text-center animate-in zoom-in-95 duration-500">
+              <div className={`w-24 h-24 rounded-full flex items-center justify-center mb-6 shadow-xl ${isPerfect ? 'bg-gradient-to-br from-green-400 to-green-600' : 'bg-gradient-to-br from-primary to-indigo-600'}`}>
+                 <CheckCircle2 className="w-12 h-12 text-white" />
+              </div>
+              <h2 className="text-3xl font-bold mb-2">Quiz Completed!</h2>
+              <p className="text-muted-foreground mb-8 text-lg">You have already submitted this quiz.</p>
+
+              <Card className="w-full max-w-sm overflow-hidden border-2 shadow-lg">
+                  <div className="bg-muted/50 p-4 border-b">
+                      <p className="font-medium text-sm text-muted-foreground uppercase tracking-wider">Final Score</p>
+                  </div>
+                  <div className="p-8 flex items-baseline justify-center gap-2">
+                      <span className={`text-6xl font-black ${isPerfect ? 'text-green-500' : 'text-primary'}`}>{score}</span>
+                      <span className="text-2xl text-muted-foreground font-medium">/ {totalQuestions}</span>
+                  </div>
+              </Card>
+          </div>
+      )
+  }
+
   return (
       <div className="space-y-8 animate-in fade-in duration-500">
         {questions.map((q, index) => (
-            <Card key={q.id} className="p-6 border-l-4 border-l-primary/50">
+            <Card key={q.id} className="p-6 border-l-4 border-l-primary/50 shadow-sm hover:shadow-md transition-shadow">
               <div className="space-y-4">
-                <h3 className="font-semibold text-lg flex items-start gap-2">
-              <span className="text-muted-foreground text-base mt-0.5">
+                <h3 className="font-semibold text-lg flex items-start gap-2 leading-relaxed">
+              <span className="text-muted-foreground text-base mt-0.5 min-w-[24px]">
                 {index + 1}.
               </span>
                   {q.question_text}
@@ -177,27 +202,27 @@ export function TasksQuiz({ lessonId, courseId }: { lessonId: string, courseId: 
                         const isCorrect = q.correct_answer === opt.id;
                         const showResult = submitted;
 
-                        let itemClass = "flex items-center space-x-3 p-3 rounded-lg border transition-all ";
+                        let itemClass = "flex items-center space-x-3 p-4 rounded-xl border transition-all ";
 
                         if (showResult) {
                           if (isCorrect) itemClass += "bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-800";
                           else if (isSelected && !isCorrect) itemClass += "bg-red-50 border-red-200 dark:bg-red-900/20 dark:border-red-800";
                           else itemClass += "opacity-50";
                         } else {
-                          itemClass += isSelected ? "border-primary bg-primary/5" : "hover:bg-accent";
+                          itemClass += isSelected ? "border-primary bg-primary/5 ring-1 ring-primary/20" : "hover:bg-accent/50 cursor-pointer";
                         }
 
                         return (
                             <div key={opt.id} className={itemClass}>
-                              <RadioGroupItem value={opt.id} id={`${q.id}-${opt.id}`} disabled={submitted} />
+                              <RadioGroupItem value={opt.id} id={`${q.id}-${opt.id}`} disabled={submitted} className={isSelected ? "text-primary border-primary" : ""} />
                               <Label
                                   htmlFor={`${q.id}-${opt.id}`}
-                                  className="flex-1 cursor-pointer font-normal"
+                                  className="flex-1 cursor-pointer font-medium text-base leading-relaxed"
                               >
                                 {opt.text}
                               </Label>
-                              {showResult && isCorrect && <CheckCircle2 className="w-5 h-5 text-green-600" />}
-                              {showResult && isSelected && !isCorrect && <XCircle className="w-5 h-5 text-red-500" />}
+                              {showResult && isCorrect && <CheckCircle2 className="w-6 h-6 text-green-600" />}
+                              {showResult && isSelected && !isCorrect && <XCircle className="w-6 h-6 text-red-500" />}
                             </div>
                         );
                       })}
@@ -205,38 +230,25 @@ export function TasksQuiz({ lessonId, courseId }: { lessonId: string, courseId: 
                 )}
 
                 {q.question_type === 'text' && (
-                    <div className="space-y-2">
+                    <div className="space-y-2 mt-4">
                       <Textarea
-                          placeholder="Type your answer here..."
+                          className="min-h-[120px] resize-y text-base p-4"
+                          placeholder="Type your comprehensive answer here..."
                           value={answers[q.id] || ''}
                           onChange={(e) => handleAnswerChange(q.id, e.target.value)}
                           disabled={submitted}
                       />
-                      {submitted && <p className="text-xs text-muted-foreground">Self-assessment required for text answers.</p>}
+                      {submitted && <p className="text-sm text-muted-foreground flex items-center gap-1"><Loader2 className="w-3 h-3" /> Self-assessment required for text answers.</p>}
                     </div>
                 )}
-
-                {/* أنواع أخرى يمكن إضافتها هنا */}
               </div>
             </Card>
         ))}
 
-        <div className="flex items-center justify-between pt-4 border-t">
-          {submitted ? (
-              <div className="flex items-center gap-4">
-                <div className="text-lg font-bold">
-                  {previousAttempt && Object.keys(answers).length === 0 && score === 0 ? (
-                      <span className="text-green-600">Quiz Completed</span>
-                  ) : (
-                      <>Score: <span className={score === questions.length ? "text-green-600" : "text-primary"}>{score}/{questions.filter(q => q.question_type === 'multiple_choice' || !q.question_type).length}</span></>
-                  )}
-                </div>
-              </div>
-          ) : (
-              <Button onClick={handleSubmit} className="w-full sm:w-auto px-8" disabled={Object.keys(answers).length < questions.length || isSubmitting}>
-                {isSubmitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : "Submit Answers"}
+        <div className="flex items-center justify-end pt-6 border-t mt-8">
+              <Button size="lg" onClick={handleSubmit} className="w-full sm:w-auto px-10 rounded-full font-semibold shadow-lg hover:shadow-xl transition-all" disabled={Object.keys(answers).length < questions.length || isSubmitting}>
+                {isSubmitting ? <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Submitting...</> : "Submit Final Answers"}
               </Button>
-          )}
         </div>
       </div>
   );

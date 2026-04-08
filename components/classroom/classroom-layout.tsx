@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
   Waves,
   Loader2,
   PlayCircle,
@@ -539,6 +541,29 @@ export function ClassroomLayout({
     isTransitioning,
   ]);
 
+  const goToPreviousLesson = useCallback(async () => {
+    if (isTransitioning || !course || !activeLesson) return;
+
+    setIsTransitioning(true);
+    const allLessons = course.modules.flatMap((m) =>
+        m.lessons.map((l) => ({ ...l, moduleId: m.id }))
+    );
+    const currentIndex = allLessons.findIndex((l) => l.id === activeLesson.id);
+
+    if (currentIndex > 0) {
+      const prevLesson = allLessons[currentIndex - 1];
+      const prevModule = course.modules.find((m) => m.id === prevLesson.moduleId);
+
+      if (!prevModule) return;
+
+      setActiveLesson(prevLesson);
+      setActiveModule(prevModule);
+      router.push(`/classroom/${courseId}?lesson=${prevLesson.id}`, { scroll: false });
+    }
+
+    setIsTransitioning(false);
+  }, [course, activeLesson, router, courseId, isTransitioning]);
+
   const handleLessonChange = (lesson: Lesson, module: Module) => {
     setActiveLesson(lesson);
     setActiveModule(module);
@@ -576,6 +601,22 @@ export function ClassroomLayout({
   const currentLessonHasQuiz = activeLesson
       ? (activeLesson.has_quiz || (activeLesson.quiz_questions && activeLesson.quiz_questions[0]?.count > 0))
       : false;
+
+  const allLessons = course ? course.modules.flatMap(m => m.lessons) : [];
+  const currentLessonIndex = allLessons.findIndex(l => l.id === activeLesson?.id);
+  const isFirstLesson = currentLessonIndex === 0;
+  const isLastLesson = currentLessonIndex === allLessons.length - 1;
+
+  const NavigationButtons = () => (
+      <div className="flex items-center justify-center gap-4 py-8 border-t border-border mt-8 bg-card/30">
+          <Button variant="outline" size="lg" onClick={goToPreviousLesson} disabled={isFirstLesson || isTransitioning} className="rounded-full shadow-sm hover:bg-accent/80 transition-colors px-6">
+              <ChevronLeft className="w-5 h-5 mr-2" /> Previous Lesson
+          </Button>
+          <Button variant="default" size="lg" onClick={goToNextLesson} disabled={isLastLesson || isTransitioning} className="rounded-full shadow-sm px-6 bg-gradient-to-r from-primary to-indigo-600 hover:opacity-90 transition-opacity text-white">
+              Next Lesson <ChevronRight className="w-5 h-5 ml-2" />
+          </Button>
+      </div>
+  );
 
   if (authLoading || loading) {
     return (
@@ -630,16 +671,19 @@ export function ClassroomLayout({
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-2 hidden sm:flex">
-            <span className="text-xs text-muted-foreground">
-              Course Progress
-            </span>
-              <div className="h-2 w-24 rounded-full bg-muted">
-                <div
-                    className="h-full rounded-full bg-primary transition-all duration-500"
-                    style={{ width: `${progressPercentage}%` }}
-                />
-              </div>
+            <div className="flex items-center gap-3 hidden sm:flex px-4 py-1.5 rounded-full bg-muted/30 border border-border/50">
+                <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                  Progress
+                </span>
+                <div className="h-2 w-32 rounded-full bg-muted overflow-hidden relative shadow-inner">
+                    <div
+                        className="h-full rounded-full bg-gradient-to-r from-primary to-indigo-500 transition-all duration-500 ease-out"
+                        style={{ width: `${progressPercentage}%` }}
+                    />
+                </div>
+                <span className="text-xs font-bold text-primary w-8 text-right">
+                  {progressPercentage}%
+                </span>
             </div>
           </header>
 
@@ -655,6 +699,7 @@ export function ClassroomLayout({
                     </p>
                   </div>
                   <FinalExam courseId={courseId} onPassed={handleExamPassed} />
+                  <NavigationButtons />
                 </div>
               </div>
           ) : activeLesson?.type === "quiz" ? (
@@ -672,6 +717,7 @@ export function ClassroomLayout({
                               <TasksQuiz lessonId={activeLesson.id} courseId={courseId} />
                           </CardContent>
                       </Card>
+                      <NavigationButtons />
                   </div>
               </div>
           ) : activeLesson?.type === "assignment" ? (
@@ -702,6 +748,7 @@ export function ClassroomLayout({
                               />
                           </CardContent>
                       </Card>
+                      <NavigationButtons />
                   </div>
               </div>
           ) : activeLesson?.type === "article" ? (
@@ -734,6 +781,7 @@ export function ClassroomLayout({
                                <div ref={articleEndRef} className="h-4 w-full" aria-hidden="true" />
                           </div>
                       )}
+                      <NavigationButtons />
                   </div>
               </div>
           ) : (
@@ -801,9 +849,9 @@ export function ClassroomLayout({
 
                       <TabsContent
                           value="lessons"
-                          className="flex-1 m-0 overflow-hidden"
+                          className="flex-1 m-0 overflow-hidden flex flex-col"
                       >
-                        <ScrollArea className="h-full">
+                        <ScrollArea className="flex-1">
                           <div className="p-4 space-y-6">
                             {course.modules.map((module, mIndex) => (
                                 <div key={module.id} className="space-y-2">
@@ -876,6 +924,9 @@ export function ClassroomLayout({
                             ))}
                           </div>
                         </ScrollArea>
+                        <div className="p-4 border-t bg-background shrink-0">
+                             <NavigationButtons />
+                        </div>
                       </TabsContent>
 
                       <TabsContent
