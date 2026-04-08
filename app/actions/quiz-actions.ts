@@ -1,7 +1,6 @@
 "use server";
 
-import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { createClient } from "@/utils/supabase/server";
 import { revalidatePath } from "next/cache";
 
 interface QuizSubmissionResult {
@@ -16,11 +15,7 @@ export async function submitQuizAnswer(
   courseId: string,
   selectedAnswerId: string
 ): Promise<QuizSubmissionResult> {
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { cookies: { getAll: () => cookies().getAll() } }
-  );
+  const supabase = await createClient();
 
   const {
     data: { user },

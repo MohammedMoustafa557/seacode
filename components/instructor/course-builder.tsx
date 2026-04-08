@@ -642,12 +642,12 @@ const LessonDialog = ({ editingLesson, onClose, onSave }: LessonDialogProps) => 
 
     return (
         <Dialog open={!!editingLesson} onOpenChange={onClose}>
-            <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col">
+            <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
                 <DialogHeader>
                     <DialogTitle>{lessonData.type === 'final_exam' ? "Final Exam" : (isNew ? "Add New Lesson" : "Edit Lesson")}</DialogTitle>
                     <DialogDescription>Content Editor</DialogDescription>
                 </DialogHeader>
-                <ScrollArea className="flex-1 pr-4 p-2">
+                <div className="flex-1 overflow-y-auto pr-4 p-2">
                     <div className="space-y-6">
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
@@ -724,8 +724,8 @@ const LessonDialog = ({ editingLesson, onClose, onSave }: LessonDialogProps) => 
                         )}
                         {lessonData.type === 'assignment' && (<div className="space-y-2"><Label>Assignment Description</Label><Textarea className="min-h-[150px] resize-y" value={lessonData.assignment_description || ''} onChange={e => setLessonData({...lessonData, assignment_description: e.target.value})} /></div>)}
                     </div>
-                </ScrollArea>
-                <DialogFooter className="pt-2 border-t"><Button variant="outline" onClick={onClose} disabled={isSaving}>Cancel</Button><Button onClick={handleSave} disabled={isSaving}>{isSaving ? "Saving..." : "Save Lesson"}</Button></DialogFooter>
+                </div>
+                <DialogFooter className="pt-2 border-t mt-auto"><Button variant="outline" onClick={onClose} disabled={isSaving}>Cancel</Button><Button onClick={handleSave} disabled={isSaving}>{isSaving ? "Saving..." : "Save Lesson"}</Button></DialogFooter>
             </DialogContent>
         </Dialog>
     )
