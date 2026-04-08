@@ -609,10 +609,10 @@ export function ClassroomLayout({
 
   const NavigationButtons = () => (
       <div className="flex items-center justify-center gap-4 py-8 border-t border-gray-200 dark:border-gray-800 mt-8 bg-transparent">
-          <Button variant="outline" size="lg" onClick={goToPreviousLesson} disabled={isFirstLesson || isTransitioning} className="rounded-xl shadow-sm hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors px-6 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700">
+          <Button variant="outline" size="lg" onClick={goToPreviousLesson} disabled={isFirstLesson || isTransitioning} className="rounded-xl shadow-sm hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors px-6 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:text-purple-600 dark:hover:text-purple-400">
               <ChevronLeft className="w-4 h-4 mr-2" /> Previous
           </Button>
-          <Button variant="default" size="lg" onClick={goToNextLesson} disabled={isLastLesson || isTransitioning} className="rounded-xl shadow-sm px-6 bg-black text-white hover:bg-gray-900 dark:bg-white dark:text-black dark:hover:bg-gray-100 transition-colors">
+          <Button variant="default" size="lg" onClick={goToNextLesson} disabled={isLastLesson || isTransitioning} className="rounded-xl shadow-sm px-6 bg-purple-600 text-white hover:bg-purple-700 dark:bg-purple-600 dark:text-white dark:hover:bg-purple-500 transition-colors">
               Next <ChevronRight className="w-4 h-4 ml-2" />
           </Button>
       </div>
@@ -675,15 +675,21 @@ export function ClassroomLayout({
                 <span className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   Progress
                 </span>
-                <div className="h-1.5 w-32 rounded-full bg-gray-200 dark:bg-gray-800 overflow-hidden relative">
-                    <div
-                        className="h-full rounded-full bg-black dark:bg-white transition-all duration-500 ease-out"
-                        style={{ width: `${progressPercentage}%` }}
-                    />
+
+                {/* Sleek Circular Progress Indicator */}
+                <div className="relative flex items-center justify-center w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-800">
+                  <div
+                    className="absolute inset-0 rounded-full"
+                    style={{
+                      background: `conic-gradient(var(--color-purple-600) ${progressPercentage * 3.6}deg, transparent 0deg)`
+                    }}
+                  />
+                  <div className="absolute inset-[3px] rounded-full bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
+                    <span className="text-[10px] font-bold text-gray-900 dark:text-gray-100">
+                      {Math.min(progressPercentage, 100)}%
+                    </span>
+                  </div>
                 </div>
-                <span className="text-xs font-bold text-gray-900 dark:text-gray-100 w-8 text-right">
-                  {progressPercentage}%
-                </span>
             </div>
           </header>
 
@@ -816,32 +822,32 @@ export function ClassroomLayout({
                         onValueChange={setActiveTab}
                         className="flex h-full flex-col"
                     >
-                      <TabsList className="w-full justify-start rounded-none border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111] px-6 h-16 shrink-0 shadow-sm z-10 gap-4">
+                      <TabsList className="w-full justify-start rounded-none border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111] px-6 h-16 shrink-0 shadow-sm z-10 gap-2">
                         <TabsTrigger
                             value="lessons"
-                            className="data-[state=active]:bg-gray-100 dark:data-[state=active]:bg-gray-800 data-[state=active]:text-gray-900 dark:data-[state=active]:text-white data-[state=active]:shadow-none rounded-xl transition-all font-medium text-gray-500 py-2.5 px-4"
+                            className="data-[state=active]:bg-purple-50 dark:data-[state=active]:bg-purple-900/20 data-[state=active]:text-purple-600 dark:data-[state=active]:text-purple-400 data-[state=active]:shadow-none rounded-xl transition-all font-medium text-gray-500 py-2.5 px-4"
                         >
                           Curriculum
                         </TabsTrigger>
                         <TabsTrigger
                             value="tasks"
-                            className="data-[state=active]:bg-gray-100 dark:data-[state=active]:bg-gray-800 data-[state=active]:text-gray-900 dark:data-[state=active]:text-white data-[state=active]:shadow-none rounded-xl transition-all font-medium text-gray-500 py-2.5 px-4"
+                            className="data-[state=active]:bg-purple-50 dark:data-[state=active]:bg-purple-900/20 data-[state=active]:text-purple-600 dark:data-[state=active]:text-purple-400 data-[state=active]:shadow-none rounded-xl transition-all font-medium text-gray-500 py-2.5 px-4"
                         >
                           Tasks/Quiz
                           {(currentLessonHasQuiz ||
                               activeLesson?.has_assignment) && (
-                              <span className="ml-2 flex h-2 w-2 rounded-full bg-black dark:bg-white animate-pulse" />
+                              <span className="ml-2 flex h-2 w-2 rounded-full bg-purple-600 dark:bg-purple-400 animate-pulse" />
                           )}
                         </TabsTrigger>
                         <TabsTrigger
                             value="workspace"
-                            className="data-[state=active]:bg-gray-100 dark:data-[state=active]:bg-gray-800 data-[state=active]:text-gray-900 dark:data-[state=active]:text-white data-[state=active]:shadow-none rounded-xl transition-all font-medium text-gray-500 py-2.5 px-4"
+                            className="data-[state=active]:bg-purple-50 dark:data-[state=active]:bg-purple-900/20 data-[state=active]:text-purple-600 dark:data-[state=active]:text-purple-400 data-[state=active]:shadow-none rounded-xl transition-all font-medium text-gray-500 py-2.5 px-4"
                         >
                           Workspace
                         </TabsTrigger>
                         <TabsTrigger
                             value="ai-grader"
-                            className="data-[state=active]:bg-gray-100 dark:data-[state=active]:bg-gray-800 data-[state=active]:text-gray-900 dark:data-[state=active]:text-white data-[state=active]:shadow-none rounded-xl transition-all font-medium text-gray-500 py-2.5 px-4"
+                            className="data-[state=active]:bg-purple-50 dark:data-[state=active]:bg-purple-900/20 data-[state=active]:text-purple-600 dark:data-[state=active]:text-purple-400 data-[state=active]:shadow-none rounded-xl transition-all font-medium text-gray-500 py-2.5 px-4"
                         >
                           AI Tutor
                         </TabsTrigger>
@@ -873,17 +879,17 @@ export function ClassroomLayout({
                                                       ${
                                                   activeLesson?.id ===
                                                   lesson.id
-                                                      ? "bg-white dark:bg-[#1a1a1a] text-gray-900 dark:text-white font-semibold border-gray-300 dark:border-gray-700 shadow-sm"
+                                                      ? "bg-purple-50/50 dark:bg-purple-900/10 text-purple-900 dark:text-purple-100 font-semibold border-purple-200 dark:border-purple-800/50 shadow-sm ring-1 ring-purple-100 dark:ring-purple-900/30"
                                                       : "bg-transparent hover:bg-white dark:hover:bg-[#1a1a1a] text-gray-600 dark:text-gray-400 border-transparent hover:border-gray-200 dark:hover:border-gray-800"
                                               }`}
                                           >
                                             {activeLesson?.id === lesson.id ? (
-                                                <PlayCircle className="h-5 w-5 shrink-0 text-black dark:text-white" />
+                                                <PlayCircle className="h-5 w-5 shrink-0 text-purple-600 dark:text-purple-400" />
                                             ) : lesson.type === "final_exam" ? (
                                                 <Trophy className="h-5 w-5 text-gray-400 shrink-0" />
                                             ) : (
-                                                <div className={`h-5 w-5 rounded-full border shrink-0 ${completedLessons.has(lesson.id) ? 'bg-black dark:bg-white border-black dark:border-white flex items-center justify-center' : 'border-gray-300 dark:border-gray-700'}`}>
-                                                    {completedLessons.has(lesson.id) && <CheckCircle2 className="w-3.5 h-3.5 text-white dark:text-black" />}
+                                                <div className={`h-5 w-5 rounded-full border shrink-0 ${completedLessons.has(lesson.id) ? 'bg-purple-600 border-purple-600 dark:bg-purple-500 dark:border-purple-500 flex items-center justify-center' : 'border-gray-300 dark:border-gray-700'}`}>
+                                                    {completedLessons.has(lesson.id) && <CheckCircle2 className="w-3.5 h-3.5 text-white" />}
                                                 </div>
                                             )}
                                             <div className="flex-1 min-w-0">
