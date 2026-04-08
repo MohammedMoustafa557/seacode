@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   FileText,
   Trophy,
+  ListChecks,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/contexts/auth-context";
@@ -27,6 +28,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
+
+import ReactMarkdown from "react-markdown";
 
 // Import Sub-components
 import { VideoPlayer } from "./video-player";
@@ -613,6 +616,84 @@ export function ClassroomLayout({
                   </div>
                   <FinalExam courseId={courseId} onPassed={handleExamPassed} />
                 </div>
+              </div>
+          ) : activeLesson?.type === "quiz" ? (
+              <div className="flex-1 overflow-auto bg-muted/5 p-4 md:p-8 flex justify-center items-start">
+                  <div className="w-full max-w-4xl space-y-6">
+                      <div className="flex items-center justify-between bg-card p-4 rounded-lg border shadow-sm">
+                          <div>
+                              <h2 className="text-2xl font-bold tracking-tight">{activeLesson.title}</h2>
+                              <p className="text-muted-foreground text-sm mt-1">Complete the quiz below to test your knowledge.</p>
+                          </div>
+                          <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20"><ListChecks className="w-4 h-4 mr-2"/> Quiz Mode</Badge>
+                      </div>
+                      <Card className="shadow-sm">
+                          <CardContent className="pt-6">
+                              <TasksQuiz lessonId={activeLesson.id} />
+                          </CardContent>
+                      </Card>
+                  </div>
+              </div>
+          ) : activeLesson?.type === "assignment" ? (
+               <div className="flex-1 overflow-auto bg-muted/5 p-4 md:p-8 flex justify-center items-start">
+                  <div className="w-full max-w-4xl space-y-6">
+                      <div className="flex items-center justify-between bg-card p-4 rounded-lg border shadow-sm">
+                          <div>
+                              <h2 className="text-2xl font-bold tracking-tight">{activeLesson.title}</h2>
+                              <p className="text-muted-foreground text-sm mt-1">Complete the assignment to proceed.</p>
+                          </div>
+                          <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20"><FileText className="w-4 h-4 mr-2"/> Assignment Mode</Badge>
+                      </div>
+                      <Card className="shadow-sm">
+                          <CardContent className="pt-6">
+                               <div className="mb-6 p-6 bg-muted/30 border rounded-lg">
+                                    <h3 className="font-semibold mb-2 flex items-center gap-2">
+                                      <FileText className="w-5 h-5 text-primary" /> Instructions
+                                    </h3>
+                                    <div className="text-sm text-foreground whitespace-pre-wrap">
+                                      {activeLesson.assignment_description || "No instructions provided."}
+                                    </div>
+                                </div>
+                              <AssignmentSubmission
+                                  courseId={courseId}
+                                  lessonId={activeLesson.id}
+                                  lessonTitle={activeLesson.title}
+                                  assignmentDescription={activeLesson.assignment_description}
+                              />
+                          </CardContent>
+                      </Card>
+                  </div>
+              </div>
+          ) : activeLesson?.type === "article" ? (
+               <div className="flex-1 overflow-auto bg-background p-4 md:p-8 flex justify-center items-start">
+                  <div className="w-full max-w-4xl space-y-6">
+                      <div className="flex items-center justify-between border-b pb-4 mb-6">
+                          <h2 className="text-3xl font-bold tracking-tight font-serif">{activeLesson.title}</h2>
+                          {activeLesson.pdf_url && (
+                                <Button variant="outline" asChild>
+                                    <a href={activeLesson.pdf_url} target="_blank" rel="noopener noreferrer">
+                                      <FileText className="mr-2 h-4 w-4" /> Download PDF
+                                    </a>
+                                </Button>
+                          )}
+                      </div>
+
+                      {activeLesson.pdf_url && (
+                          <div className="w-full h-[75vh] border rounded-lg overflow-hidden shadow-sm bg-muted/20">
+                               <iframe
+                                src={activeLesson.pdf_url}
+                                className="w-full h-full border-0"
+                                title={`${activeLesson.title} PDF`}
+                              />
+                          </div>
+                      )}
+
+                      {activeLesson.content_url && (
+                          <div className="prose prose-base md:prose-lg dark:prose-invert max-w-none prose-headings:font-serif">
+                               <ReactMarkdown>{activeLesson.content_url}</ReactMarkdown>
+                          </div>
+                      )}
+                  </div>
               </div>
           ) : (
               <ResizablePanelGroup direction="horizontal" className="flex-1 h-full">

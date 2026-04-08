@@ -49,6 +49,7 @@
     "@supabase/auth-helpers-nextjs": "^0.15.0",
     "@supabase/ssr": "^0.8.0",
     "@supabase/supabase-js": "^2.98.0",
+    "@tailwindcss/typography": "^0.5.19",
     "@vercel/analytics": "latest",
     "ai": "^5.0.116",
     "autoprefixer": "^10.4.20",
