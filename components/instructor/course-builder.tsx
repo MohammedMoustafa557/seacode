@@ -643,7 +643,7 @@ const LessonDialog = ({ editingLesson, onClose, onSave }: LessonDialogProps) => 
 
     return (
         <Dialog open={!!editingLesson} onOpenChange={onClose}>
-            <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+            <DialogContent className="w-[95vw] lg:w-[800px] max-w-[95vw] lg:max-w-[1200px] h-[70vh] min-h-[400px] max-h-[90vh] flex flex-col overflow-auto resize border-2 border-primary/20">
                 <DialogHeader>
                     <DialogTitle>{lessonData.type === 'final_exam' ? "Final Exam" : (isNew ? "Add New Lesson" : "Edit Lesson")}</DialogTitle>
                     <DialogDescription>Content Editor</DialogDescription>
@@ -712,7 +712,7 @@ const LessonDialog = ({ editingLesson, onClose, onSave }: LessonDialogProps) => 
 
                                     <Button size="sm" onClick={addQuestion} className="shrink-0 shadow-sm rounded-lg"><Plus className="w-4 h-4 mr-1" /> Add Question</Button>
                                 </div>
-                                <div className="flex flex-col md:flex-row gap-4 h-auto md:h-[450px]">
+                                <div className="flex flex-col md:flex-row gap-4 min-h-[450px] h-auto">
                                     <div className="w-full md:w-1/3 border-r-0 md:border-r border-b md:border-b-0 pb-4 md:pb-0 pr-0 md:pr-2 overflow-y-auto space-y-2">
                                         {lessonData.questions?.map((q, idx) => (
                                             <div key={idx} onClick={() => setActiveQuestionIndex(idx)} className={`p-3 rounded-md cursor-pointer text-sm flex justify-between items-center group transition-colors ${activeQuestionIndex === idx ? 'bg-primary text-primary-foreground shadow-sm' : 'hover:bg-accent bg-card border'}`}>
