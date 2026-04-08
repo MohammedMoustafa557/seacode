@@ -793,8 +793,8 @@ export function ClassroomLayout({
           ) : (
               <ResizablePanelGroup direction="horizontal" className="flex-1 h-full">
                 <ResizablePanel defaultSize={65} minSize={40}>
-                  <div className="flex h-full flex-col relative bg-gray-50/50 dark:bg-[#0a0a0a] p-4 md:p-8 overflow-hidden gap-6">
-                    <div className="w-full aspect-video bg-black rounded-2xl overflow-hidden shadow-sm border border-gray-200/50 dark:border-gray-800 shrink-0">
+                  <div className="flex h-full flex-col relative bg-gray-50 dark:bg-[#0a0a0a] p-4 md:p-8 overflow-hidden gap-6">
+                    <div className="w-full aspect-video bg-black rounded-2xl overflow-hidden shrink-0">
                       <VideoPlayer
                           url={activeLesson?.content_url || undefined}
                           title={activeLesson?.title}
@@ -802,7 +802,7 @@ export function ClassroomLayout({
                       />
                     </div>
 
-                    <div className="flex-1 bg-white dark:bg-[#111] rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden flex flex-col min-h-0">
+                    <div className="flex-1 bg-white dark:bg-[#111] rounded-2xl overflow-hidden flex flex-col min-h-0">
                       <LiveChat
                           courseId={courseId}
                           isInstructor={
@@ -813,7 +813,7 @@ export function ClassroomLayout({
                   </div>
                 </ResizablePanel>
 
-                <ResizableHandle withHandle className="bg-gray-200 dark:bg-gray-800 hover:bg-gray-300 dark:hover:bg-gray-700 transition-colors w-1" />
+                <ResizableHandle withHandle className="bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800 transition-colors w-1" />
 
                 <ResizablePanel defaultSize={35} minSize={25}>
                   <div className="flex h-full flex-col bg-white dark:bg-[#111]">
@@ -822,32 +822,32 @@ export function ClassroomLayout({
                         onValueChange={setActiveTab}
                         className="flex h-full flex-col"
                     >
-                      <TabsList className="w-full justify-start rounded-none border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111] px-6 h-16 shrink-0 shadow-sm z-10 gap-2">
+                      <TabsList className="w-full justify-start rounded-none border-b border-gray-200 dark:border-gray-800 bg-transparent px-6 h-16 shrink-0 z-10 gap-6">
                         <TabsTrigger
                             value="lessons"
-                            className="data-[state=active]:bg-purple-50 dark:data-[state=active]:bg-purple-900/20 data-[state=active]:text-purple-600 dark:data-[state=active]:text-purple-400 data-[state=active]:shadow-none rounded-xl transition-all font-medium text-gray-500 py-2.5 px-4"
+                            className="data-[state=active]:border-b-2 data-[state=active]:border-purple-600 data-[state=active]:text-purple-600 data-[state=active]:shadow-none rounded-none bg-transparent transition-all font-medium text-gray-500 h-full px-0"
                         >
                           Curriculum
                         </TabsTrigger>
                         <TabsTrigger
                             value="tasks"
-                            className="data-[state=active]:bg-purple-50 dark:data-[state=active]:bg-purple-900/20 data-[state=active]:text-purple-600 dark:data-[state=active]:text-purple-400 data-[state=active]:shadow-none rounded-xl transition-all font-medium text-gray-500 py-2.5 px-4"
+                            className="data-[state=active]:border-b-2 data-[state=active]:border-purple-600 data-[state=active]:text-purple-600 data-[state=active]:shadow-none rounded-none bg-transparent transition-all font-medium text-gray-500 h-full px-0"
                         >
                           Tasks/Quiz
                           {(currentLessonHasQuiz ||
                               activeLesson?.has_assignment) && (
-                              <span className="ml-2 flex h-2 w-2 rounded-full bg-purple-600 dark:bg-purple-400 animate-pulse" />
+                              <span className="ml-2 flex h-1.5 w-1.5 rounded-full bg-purple-600 dark:bg-purple-400 animate-pulse" />
                           )}
                         </TabsTrigger>
                         <TabsTrigger
                             value="workspace"
-                            className="data-[state=active]:bg-purple-50 dark:data-[state=active]:bg-purple-900/20 data-[state=active]:text-purple-600 dark:data-[state=active]:text-purple-400 data-[state=active]:shadow-none rounded-xl transition-all font-medium text-gray-500 py-2.5 px-4"
+                            className="data-[state=active]:border-b-2 data-[state=active]:border-purple-600 data-[state=active]:text-purple-600 data-[state=active]:shadow-none rounded-none bg-transparent transition-all font-medium text-gray-500 h-full px-0"
                         >
                           Workspace
                         </TabsTrigger>
                         <TabsTrigger
                             value="ai-grader"
-                            className="data-[state=active]:bg-purple-50 dark:data-[state=active]:bg-purple-900/20 data-[state=active]:text-purple-600 dark:data-[state=active]:text-purple-400 data-[state=active]:shadow-none rounded-xl transition-all font-medium text-gray-500 py-2.5 px-4"
+                            className="data-[state=active]:border-b-2 data-[state=active]:border-purple-600 data-[state=active]:text-purple-600 data-[state=active]:shadow-none rounded-none bg-transparent transition-all font-medium text-gray-500 h-full px-0"
                         >
                           AI Tutor
                         </TabsTrigger>
@@ -875,12 +875,12 @@ export function ClassroomLayout({
                                               onClick={() =>
                                                   handleLessonChange(lesson, module)
                                               }
-                                              className={`w-full flex items-center gap-4 p-4 text-sm rounded-2xl transition-all text-left border
+                                              className={`w-full flex items-center gap-4 p-4 text-sm rounded-2xl transition-colors text-left
                                                       ${
                                                   activeLesson?.id ===
                                                   lesson.id
-                                                      ? "bg-purple-50/50 dark:bg-purple-900/10 text-purple-900 dark:text-purple-100 font-semibold border-purple-200 dark:border-purple-800/50 shadow-sm ring-1 ring-purple-100 dark:ring-purple-900/30"
-                                                      : "bg-transparent hover:bg-white dark:hover:bg-[#1a1a1a] text-gray-600 dark:text-gray-400 border-transparent hover:border-gray-200 dark:hover:border-gray-800"
+                                                      ? "bg-black/5 dark:bg-white/5 text-purple-600 dark:text-purple-400 font-semibold"
+                                                      : "bg-transparent hover:bg-black/5 dark:hover:bg-white/5 text-gray-600 dark:text-gray-400"
                                               }`}
                                           >
                                             {activeLesson?.id === lesson.id ? (
