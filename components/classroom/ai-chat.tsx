@@ -25,6 +25,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { useCode } from "@/components/providers/code-context";
 import { useToast } from "@/components/ui/use-toast";
+import ReactMarkdown from "react-markdown"; // 👈 استدعاء المكتبة هنا
 
 interface AIChatProps {
     className?: string;
@@ -44,7 +45,7 @@ export function AIChat({
     const [messages, setMessages] = useState<any[]>([
         {
             role: "assistant",
-            content: "Hello! I'm SeaCode AI. Ready to code? 🚀",
+            content: "مرحباً! أنا SeaCode AI. جاهز لكتابة الأكواد؟ 🚀",
         },
     ]);
     const [dynamicData, setDynamicData] = useState<any>(null);
@@ -100,7 +101,7 @@ export function AIChat({
             if (data.action === "roadmap") {
                 setDynamicData(data.data || []);
                 onModeChange("roadmap");
-                setMessages((prev) => [...prev, { role: "assistant", content: "I've created a personalized roadmap for you 🗺️" }]);
+                setMessages((prev) => [...prev, { role: "assistant", content: "لقد قمت بإنشاء مسار تعلم مخصص لك 🗺️" }]);
             }
             else if (data.action === "code") {
                 if (data.language) setLanguage(data.language);
@@ -109,40 +110,40 @@ export function AIChat({
                     setCode(data.code);
                 }
                 onModeChange("code");
-                setMessages((prev) => [...prev, { role: "assistant", content: `Updating the environment... 💻` }]);
+                setMessages((prev) => [...prev, { role: "assistant", content: `جاري تحديث بيئة العمل... 💻` }]);
             }
             else if (data.action === "quiz") {
                 setDynamicData(data.quiz || []);
                 onModeChange("quiz");
-                setMessages((prev) => [...prev, { role: "assistant", content: "Let's test your knowledge 🧠" }]);
+                setMessages((prev) => [...prev, { role: "assistant", content: "دعنا نختبر معلوماتك 🧠" }]);
             }
             else if (data.action === "success") {
                 toast({
                     title: "Challenge Solved!",
-                    description: "Excellent work, you've mastered this task! 🎉",
+                    description: "عمل ممتاز، لقد أتممت هذا التحدي! 🎉",
                 });
                 setDynamicData(`// Solved Successfully\n${data.reply}`);
                 setMessages((prev) => [...prev, {
                     role: "assistant",
-                    content: data.reply || "Congratulations! You solved the challenge correctly. 🏆"
+                    content: data.reply || "تهانينا! لقد قمت بحل التحدي بشكل صحيح. 🏆"
                 }]);
             }
             else if (data.action === "notes") {
                 onModeChange("notes");
-                setMessages((prev) => [...prev, { role: "assistant", content: "Opening your notes... 📝" }]);
+                setMessages((prev) => [...prev, { role: "assistant", content: "جاري فتح ملاحظاتك... 📝" }]);
             }
             else if (data.action === "tasks" || data.action === "timer") {
                 onModeChange("tasks");
-                setMessages((prev) => [...prev, { role: "assistant", content: "Here is your Task Manager & Timer ⏳" }]);
+                setMessages((prev) => [...prev, { role: "assistant", content: "إليك مدير المهام والمؤقت ⏳" }]);
             }
             else {
-                setMessages((prev) => [...prev, { role: "assistant", content: data.reply || "Thinking..." }]);
+                setMessages((prev) => [...prev, { role: "assistant", content: data.reply || "أفكر..." }]);
                 if (activeMode !== "chat" && activeMode !== "code") onModeChange("chat");
             }
 
         } catch (err) {
             console.error(err);
-            setMessages((prev) => [...prev, { role: "assistant", content: "Connection error. Please try again." }]);
+            setMessages((prev) => [...prev, { role: "assistant", content: "حدث خطأ في الاتصال. يرجى المحاولة مرة أخرى." }]);
         } finally {
             setIsLoading(false);
         }
@@ -221,7 +222,46 @@ export function AIChat({
                                     ? "bg-primary text-white rounded-[20px] rounded-tr-sm"
                                     : "bg-white dark:bg-zinc-900 text-foreground border rounded-[20px] rounded-tl-sm shadow-indigo-500/10"
                             )}>
-                                {msg.content}
+                                {/* 👇 هنا السحر الخاص باللغة العربية والـ Markdown 👇 */}
+                                {msg.role === "user" ? (
+                                    <div dir="auto">{msg.content}</div>
+                                ) : (
+                                    <div dir="auto" className="break-words">
+                                        <ReactMarkdown
+                                            components={{
+                                                p: ({ node, ...props }) => <p className="mb-2 last:mb-0" {...props} />,
+                                                ul: ({ node, ...props }) => <ul className="list-disc mx-5 mb-2 space-y-1" {...props} />,
+                                                ol: ({ node, ...props }) => <ol className="list-decimal mx-5 mb-2 space-y-1" {...props} />,
+                                                li: ({ node, ...props }) => <li className="leading-relaxed" {...props} />,
+                                                strong: ({ node, ...props }) => <strong className="font-semibold text-primary" {...props} />,
+                                                code: ({ node, ...props }) => <code className="bg-muted px-1.5 py-0.5 rounded text-sm font-mono text-pink-500" {...props} />,
+                                                // 👇 السحر هنا: تحويل رابط الواتساب لزرار احترافي 👇
+                                                a: ({ node, href, children, ...props }) => {
+                                                    if (href?.includes('wa.me')) {
+                                                        return (
+                                                            <a
+                                                                href={href}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="inline-flex items-center gap-2 bg-[#25D366] hover:bg-[#128C7E] text-white font-bold py-2.5 px-5 rounded-full mt-4 mb-2 shadow-md hover:shadow-lg transition-all no-underline w-fit"
+                                                            >
+                                                                {/* أيقونة واتساب */}
+                                                                <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current">
+                                                                    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+                                                                </svg>
+                                                                {children}
+                                                            </a>
+                                                        );
+                                                    }
+                                                    // أي رابط تاني عادي هيظهر بلون أزرق وتحته خط
+                                                    return <a href={href} className="text-primary hover:underline font-bold" target="_blank" rel="noopener noreferrer" {...props}>{children}</a>;
+                                                }
+                                            }}
+                                        >
+                                            {msg.content}
+                                        </ReactMarkdown>
+                                    </div>
+                                )}
                             </div>
                         </motion.div>
                     ))}
@@ -237,7 +277,7 @@ export function AIChat({
 
             {/* INPUT & QUICK ACTIONS */}
             <div className="p-4 bg-white/50 dark:bg-zinc-900/50 backdrop-blur-md border-t">
-                <div className="flex gap-2 overflow-x-auto pb-3 no-scrollbar">
+                <div className="flex gap-2 overflow-x-auto pb-3 no-scrollbar" dir="ltr">
                     <button
                         onClick={() => {
                             if (!selectedText) return alert("Please select code in the IDE first!");
@@ -248,11 +288,11 @@ export function AIChat({
                         <Sparkles className="w-3.5 h-3.5" /> Explain Selection
                     </button>
                     {[
-                        { icon: Trophy, text: "Challenge", action: () => handleSend("Give me a coding challenge") },
-                        { icon: BrainCircuit, text: "Quiz", action: () => handleSend("Give me a quiz") },
+                        { icon: Trophy, text: "Challenge", action: () => handleSend("أعطني تحدي برمجي لحله") },
+                        { icon: BrainCircuit, text: "Quiz", action: () => handleSend("أعطني اختبار قصير (Quiz)") },
                         { icon: NotebookPen, text: "Notes", action: () => onModeChange("notes") },
                         { icon: Clock, text: "Timer", action: () => onModeChange("tasks") },
-                        { icon: Map, text: "Roadmap", action: () => handleSend("Show roadmap") },
+                        { icon: Map, text: "Roadmap", action: () => handleSend("اعرض مسار التعلم الخاص بي") },
                         { icon: Code2, text: "IDE", action: () => onModeChange("code") },
                     ].map((btn, idx) => (
                         <button key={idx} onClick={btn.action} className="flex shrink-0 items-center gap-1.5 px-4 py-2 bg-white dark:bg-zinc-800 rounded-full border text-xs font-medium hover:border-primary hover:text-primary transition-all shadow-sm">
@@ -261,10 +301,10 @@ export function AIChat({
                     ))}
                 </div>
 
-                <div className="relative">
+                <div className="relative" dir="auto">
                     <Input
                         value={input}
-                        placeholder="Type a message..."
+                        placeholder="اكتب رسالتك هنا..."
                         onChange={(e) => setInput(e.target.value)}
                         onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleSend()}
                         disabled={isLoading}
@@ -284,7 +324,7 @@ export function AIChat({
     );
 }
 
-function Header({ onBack, title = "Back to Chat", dark = false }: any) {
+function Header({ onBack, title = "العودة للمحادثة", dark = false }: any) {
     return (
         <div className={cn("p-2 flex justify-end border-b transition-colors", dark ? "bg-zinc-900 border-zinc-800 text-white" : "bg-background")}>
             <Button variant="ghost" size="sm" onClick={onBack} className={dark ? "hover:bg-white/10 text-gray-400" : ""}>

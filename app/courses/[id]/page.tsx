@@ -49,7 +49,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
   const { data: { user } } = await supabase.auth.getUser()
 
   // 1. جلب بيانات الكورس
-  // لاحظ: شيلنا علامة التعجب ! عشان الـ Constraint الجديد يشتغل تلقائي
+  // ✅ التعديل: استخدام maybeSingle لمنع الانهيار إذا كان الـ ID غير موجود
   const { data: course, error } = await supabase
       .from('courses')
       .select(`
@@ -62,21 +62,32 @@ export default async function CoursePage({ params }: CoursePageProps) {
       )
     `)
       .eq('id', id)
-      .single()
+      .maybeSingle()
 
   if (error || !course) {
-    console.error("Database Error:", error)
+    // ✅ التعديل: طباعة تفاصيل الخطأ بدقة لتسهيل التتبع في الـ Console
+    console.error("Database Fetch Error Details:", error?.message || error)
     return notFound()
   }
 
   // 2. جلب الدروس من الـ View الآمن
-  const moduleIds = course.modules.map((m: any) => m.id)
+  const moduleIds = course.modules?.map((m: any) => m.id) || []
+  let publicLessonsRaw: any[] = []
 
-  const { data: publicLessonsRaw } = await supabase
-      .from('public_lesson_details')
-      .select('*')
-      .in('module_id', moduleIds)
-      .order('sort_order', { ascending: true })
+  // ✅ التعديل: حماية الاستعلام من الانهيار إذا كان الكورس لا يحتوي على وحدات (Modules)
+  if (moduleIds.length > 0) {
+    const { data, error: lessonsError } = await supabase
+        .from('public_lesson_details')
+        .select('*')
+        .in('module_id', moduleIds)
+        .order('sort_order', { ascending: true })
+
+    if (lessonsError) {
+      console.error("Lessons Fetch Error:", lessonsError.message)
+    } else {
+      publicLessonsRaw = data || []
+    }
+  }
 
   const publicLessons = (publicLessonsRaw || []) as LessonView[]
 
@@ -204,7 +215,8 @@ export default async function CoursePage({ params }: CoursePageProps) {
                       <CourseProgress course={courseData} />
 
                       <Button className="w-full text-lg py-6 font-bold mt-2" size="lg" asChild>
-                        <Link href={`/classroom/${firstLessonId}`}>
+                        {/* ✅ التعديل: حماية الرابط من التوجيه الخاطئ إذا لم يكن هناك دروس */}
+                        <Link href={firstLessonId ? `/classroom/${firstLessonId}` : "#"}>
                           Continue Learning <PlayCircle className="ml-2 w-5 h-5" />
                         </Link>
                       </Button>
