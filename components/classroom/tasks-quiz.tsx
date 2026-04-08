@@ -102,7 +102,6 @@ export function TasksQuiz({ lessonId, courseId }: { lessonId: string, courseId: 
     let totalScore = 0;
 
     questions.forEach((q) => {
-      // حساب الدرجات للأسئلة الاختيارية فقط حالياً
       if (q.question_type === 'multiple_choice' || !q.question_type) {
         totalScore++;
         if (answers[q.id] === q.correct_answer) {
@@ -116,7 +115,8 @@ export function TasksQuiz({ lessonId, courseId }: { lessonId: string, courseId: 
     try {
         await submitMultiQuestionQuiz(lessonId, courseId, calculatedScore, totalScore);
         setSubmitted(true);
-        setPreviousAttempt(true); // Lock it
+        setPreviousAttempt(true); // Lock it and show result view immediately
+
         if (calculatedScore === totalScore && totalScore > 0) {
           toast({
             title: "Perfect Score! 🎉",

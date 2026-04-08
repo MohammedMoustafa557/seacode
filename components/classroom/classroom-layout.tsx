@@ -786,9 +786,9 @@ export function ClassroomLayout({
               </div>
           ) : (
               <ResizablePanelGroup direction="horizontal" className="flex-1 h-full">
-                <ResizablePanel defaultSize={60} minSize={30}>
-                  <div className="flex h-full flex-col relative bg-black/5">
-                    <div className="w-full aspect-video bg-black sticky top-0 z-10 shadow-md">
+                <ResizablePanel defaultSize={65} minSize={40}>
+                  <div className="flex h-full flex-col relative bg-muted/10 p-4 md:p-6 overflow-hidden">
+                    <div className="w-full aspect-video bg-black rounded-2xl overflow-hidden shadow-2xl ring-1 ring-border/50 sticky top-0 z-10">
                       <VideoPlayer
                           url={activeLesson?.content_url || undefined}
                           title={activeLesson?.title}
@@ -796,7 +796,7 @@ export function ClassroomLayout({
                       />
                     </div>
 
-                    <div className="flex-1 overflow-hidden flex flex-col">
+                    <div className="flex-1 mt-6 bg-card rounded-2xl border shadow-sm overflow-hidden flex flex-col">
                       <LiveChat
                           courseId={courseId}
                           isInstructor={
@@ -807,41 +807,41 @@ export function ClassroomLayout({
                   </div>
                 </ResizablePanel>
 
-                <ResizableHandle withHandle />
+                <ResizableHandle withHandle className="bg-border/50 hover:bg-primary/50 transition-colors" />
 
-                <ResizablePanel defaultSize={40} minSize={30}>
-                  <div className="flex h-full flex-col bg-background border-l">
+                <ResizablePanel defaultSize={35} minSize={25}>
+                  <div className="flex h-full flex-col bg-card/50">
                     <Tabs
                         value={activeTab}
                         onValueChange={setActiveTab}
                         className="flex h-full flex-col"
                     >
-                      <TabsList className="w-full justify-start rounded-none border-b border-border bg-transparent px-2 overflow-x-auto h-12">
+                      <TabsList className="w-full justify-start rounded-none border-b border-border bg-card px-4 h-14 shrink-0 shadow-sm z-10">
                         <TabsTrigger
                             value="lessons"
-                            className="data-[state=active]:bg-secondary data-[state=active]:shadow-none"
+                            className="data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-lg transition-all"
                         >
                           Curriculum
                         </TabsTrigger>
                         <TabsTrigger
                             value="tasks"
-                            className="data-[state=active]:bg-secondary data-[state=active]:shadow-none"
+                            className="data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-lg transition-all ml-2"
                         >
                           Tasks/Quiz
                           {(currentLessonHasQuiz ||
                               activeLesson?.has_assignment) && (
-                              <span className="ml-1.5 flex h-2 w-2 rounded-full bg-primary" />
+                              <span className="ml-1.5 flex h-2 w-2 rounded-full bg-primary animate-pulse" />
                           )}
                         </TabsTrigger>
                         <TabsTrigger
                             value="workspace"
-                            className="data-[state=active]:bg-secondary data-[state=active]:shadow-none"
+                            className="data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-lg transition-all ml-2"
                         >
                           Workspace
                         </TabsTrigger>
                         <TabsTrigger
                             value="ai-grader"
-                            className="data-[state=active]:bg-secondary data-[state=active]:shadow-none"
+                            className="data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-lg transition-all ml-2"
                         >
                           AI Tutor
                         </TabsTrigger>
@@ -849,16 +849,16 @@ export function ClassroomLayout({
 
                       <TabsContent
                           value="lessons"
-                          className="flex-1 m-0 overflow-hidden flex flex-col"
+                          className="flex-1 m-0 overflow-hidden flex flex-col bg-muted/5"
                       >
                         <ScrollArea className="flex-1">
-                          <div className="p-4 space-y-6">
+                          <div className="p-4 md:p-6 space-y-8">
                             {course.modules.map((module, mIndex) => (
-                                <div key={module.id} className="space-y-2">
-                                  <h3 className="font-semibold text-xs text-muted-foreground uppercase tracking-wider px-2">
+                                <div key={module.id} className="space-y-3">
+                                  <h3 className="font-bold text-sm text-foreground/80 tracking-wide px-1">
                                     Module {mIndex + 1}: {module.title}
                                   </h3>
-                                  <div className="space-y-1">
+                                  <div className="space-y-2">
                                     {module.lessons.map((lesson) => {
                                       // حساب عدد الأسئلة لهذا الدرس
                                       const thisLessonHasQuiz = lesson.has_quiz || (lesson.quiz_questions && lesson.quiz_questions[0]?.count > 0);
@@ -869,40 +869,42 @@ export function ClassroomLayout({
                                               onClick={() =>
                                                   handleLessonChange(lesson, module)
                                               }
-                                              className={`w-full flex items-center gap-3 p-3 text-sm rounded-lg transition-all text-left
+                                              className={`w-full flex items-center gap-4 p-3.5 text-sm rounded-xl transition-all text-left shadow-sm
                                                       ${
                                                   activeLesson?.id ===
                                                   lesson.id
-                                                      ? "bg-primary/10 text-primary font-medium border border-primary/20"
-                                                      : "hover:bg-muted text-foreground border border-transparent"
+                                                      ? "bg-primary/10 text-primary font-semibold ring-1 ring-primary/30"
+                                                      : "bg-card hover:bg-accent text-foreground ring-1 ring-border/50 hover:ring-border"
                                               }`}
                                           >
                                             {activeLesson?.id === lesson.id ? (
-                                                <PlayCircle className="h-4 w-4 shrink-0 animate-pulse" />
+                                                <PlayCircle className="h-5 w-5 shrink-0 text-primary" />
                                             ) : lesson.type === "final_exam" ? (
-                                                <Trophy className="h-4 w-4 text-yellow-600" />
+                                                <Trophy className="h-5 w-5 text-yellow-500 shrink-0" />
                                             ) : (
-                                                <div className="h-4 w-4 rounded-full border-2 border-muted-foreground/30" />
+                                                <div className={`h-5 w-5 rounded-full border-2 shrink-0 ${completedLessons.has(lesson.id) ? 'bg-primary border-primary flex items-center justify-center' : 'border-muted-foreground/30'}`}>
+                                                    {completedLessons.has(lesson.id) && <CheckCircle2 className="w-3 h-3 text-white" />}
+                                                </div>
                                             )}
                                             <div className="flex-1 min-w-0">
-                                              <p className="truncate">{lesson.title}</p>
-                                              <div className="flex gap-2 mt-0.5">
+                                              <p className="truncate text-base">{lesson.title}</p>
+                                              <div className="flex flex-wrap gap-2 mt-1.5">
                                                 {lesson.type === "final_exam" ? (
                                                     <Badge
                                                         variant="destructive"
-                                                        className="text-[9px] h-3 px-1"
+                                                        className="text-[10px] h-4 px-1.5 rounded-sm"
                                                     >
                                                       Exam
                                                     </Badge>
                                                 ) : (
-                                                    <span className="text-[10px] text-muted-foreground">
+                                                    <span className="text-[11px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded-sm">
                                           {lesson.duration}m
                                         </span>
                                                 )}
                                                 {thisLessonHasQuiz && (
                                                     <Badge
                                                         variant="outline"
-                                                        className="text-[9px] h-3 px-1"
+                                                        className="text-[10px] h-4 px-1.5 rounded-sm border-primary/20 text-primary/80"
                                                     >
                                                       Quiz
                                                     </Badge>
@@ -910,7 +912,7 @@ export function ClassroomLayout({
                                                 {lesson.has_assignment && (
                                                     <Badge
                                                         variant="outline"
-                                                        className="text-[9px] h-3 px-1"
+                                                        className="text-[10px] h-4 px-1.5 rounded-sm border-blue-500/20 text-blue-600 dark:text-blue-400"
                                                     >
                                                       Task
                                                     </Badge>
@@ -924,7 +926,7 @@ export function ClassroomLayout({
                             ))}
                           </div>
                         </ScrollArea>
-                        <div className="p-4 border-t bg-background shrink-0">
+                        <div className="p-4 border-t bg-card shrink-0 z-10 shadow-[0_-4px_10px_rgba(0,0,0,0.02)]">
                              <NavigationButtons />
                         </div>
                       </TabsContent>
@@ -933,36 +935,37 @@ export function ClassroomLayout({
                           value="tasks"
                           className="flex-1 m-0 overflow-hidden bg-muted/5"
                       >
-                        <ScrollArea className="h-full p-4">
-                          <div className="space-y-6">
-
-
+                        <ScrollArea className="h-full p-4 md:p-6">
+                          <div className="space-y-8">
 
                             {currentLessonHasQuiz ? (
-                                <Card>
-                                  <CardContent className="pt-6">
-                                    <h3 className="font-semibold mb-4 flex items-center gap-2">
-                                      <CheckCircle2 className="w-5 h-5 text-primary" />{" "}
+                                <Card className="shadow-md border-primary/10 overflow-hidden">
+                                  <div className="bg-primary/5 border-b border-primary/10 p-4">
+                                    <h3 className="font-bold text-primary flex items-center gap-2 text-lg">
+                                      <CheckCircle2 className="w-5 h-5" />{" "}
                                       Lesson Quiz
                                     </h3>
+                                  </div>
+                                  <CardContent className="pt-6">
                                     {activeLesson && (
                                         <TasksQuiz lessonId={activeLesson.id} courseId={courseId} />
                                     )}
                                   </CardContent>
                                 </Card>
                             ) : (
-                                <div className="text-center p-4 text-muted-foreground text-sm border rounded-lg border-dashed">
-                                  No quiz for this lesson.
+                                <div className="flex flex-col items-center justify-center p-12 text-center border-2 rounded-2xl border-dashed bg-card/50 text-muted-foreground">
+                                  <ListChecks className="w-12 h-12 mb-4 opacity-20" />
+                                  <p className="font-medium">No quiz for this lesson.</p>
                                 </div>
                             )}
 
                             {activeLesson?.has_assignment ? (
-                                <div>
-                                  <h3 className="font-semibold mb-4 flex items-center gap-2 px-1">
-                                    <FileText className="w-5 h-5 text-primary" />{" "}
-                                    Assignment
+                                <div className="space-y-4">
+                                  <h3 className="font-bold text-lg flex items-center gap-2 px-1 text-foreground">
+                                    <FileText className="w-5 h-5 text-blue-500" />{" "}
+                                    Assignment Requirements
                                   </h3>
-                                  <div className="mb-4 p-4 bg-card border rounded-lg text-sm text-muted-foreground">
+                                  <div className="p-5 bg-card border rounded-xl text-sm text-muted-foreground shadow-sm leading-relaxed">
                                     {activeLesson.assignment_description ||
                                         "No instructions provided."}
                                   </div>
@@ -976,21 +979,20 @@ export function ClassroomLayout({
                                   />
                                 </div>
                             ) : (
-                                <div className="text-center p-4 text-muted-foreground text-sm border rounded-lg border-dashed">
-                                  No assignment for this lesson.
+                                <div className="flex flex-col items-center justify-center p-8 text-center border-2 rounded-2xl border-dashed bg-card/50 text-muted-foreground">
+                                  <p className="font-medium">No assignment for this lesson.</p>
                                 </div>
                             )}
 
                             {activeLesson?.pdf_url && (
-                                <div className="mt-6">
-                                  <Button variant="outline" className="w-full" asChild>
+                                <div className="mt-8 pt-6 border-t border-border/50">
+                                  <Button variant="default" className="w-full h-12 rounded-xl text-base font-semibold bg-gradient-to-r from-gray-800 to-gray-600 hover:from-gray-700 hover:to-gray-500 shadow-md" asChild>
                                     <a
                                         href={activeLesson.pdf_url}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                     >
-                                      <FileText className="mr-2 h-4 w-4" /> Download
-                                      Lesson PDF
+                                      <FileText className="mr-2 h-5 w-5" /> Download Attached PDF
                                     </a>
                                   </Button>
                                 </div>
@@ -999,7 +1001,7 @@ export function ClassroomLayout({
                         </ScrollArea>
                       </TabsContent>
 
-                      <TabsContent value="workspace" className="flex-1 m-0">
+                      <TabsContent value="workspace" className="flex-1 m-0 bg-background">
                         <CodeWorkspace
                             code={workspaceCode}
                             setCode={setWorkspaceCode}
@@ -1011,7 +1013,7 @@ export function ClassroomLayout({
                       </TabsContent>
                       <TabsContent
                           value="ai-grader"
-                          className="flex-1 h-full w-full overflow-hidden"
+                          className="flex-1 h-full w-full overflow-hidden bg-background"
                       >
                         <ClassroomAI
                             terminalOutput={terminalOutput}
