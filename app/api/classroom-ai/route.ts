@@ -1,20 +1,15 @@
 import { NextResponse } from "next/server";
-import { GoogleGenerativeAI } from "@google/generative-ai";
-
-// ⚠️ معطل مؤقتًا لتجنب أخطاء الكوكيز في العميل
-// import { createClient } from "@/utils/supabase/server";
+import OpenAI from "openai";
 
 export async function POST(req: Request) {
     try {
         // ==============================
-        // 1️⃣ API KEY
+        // 1️⃣ API KEY (Using Groq or OpenAI)
         // ==============================
-        const apiKey =
-            process.env.GEMINI_API_KEY ||
-            process.env.GOOGLE_API_KEY;
+        const apiKey = process.env.GROQ_API_KEY || process.env.OPENAI_API_KEY;
 
         if (!apiKey) {
-            console.error("Missing Gemini API Key");
+            console.error("Missing AI API Key");
             return NextResponse.json(
                 { action: "hint", reply: "Server configuration error." },
                 { status: 500 }
@@ -83,49 +78,42 @@ ${terminalOutput || "No output generated yet."}
 `;
 
         // ==============================
-        // 6️⃣ Gemini Setup
+        // 6️⃣ OpenAI / Groq Setup
         // ==============================
-        const genAI = new GoogleGenerativeAI(apiKey);
-
-        const model = genAI.getGenerativeModel({
-            model: "gemini-2.0-flash",
-            systemInstruction: systemPrompt,
+        const openai = new OpenAI({
+            baseURL: process.env.GROQ_API_KEY ? "https://api.groq.com/openai/v1" : undefined,
+            apiKey: apiKey,
         });
 
         // ==============================
-        // 7️⃣ Build Chat History (FIXED)
+        // 7️⃣ Build Chat History
         // ==============================
-        const lastMessage = messages.at(-1)?.content ?? "";
+        const formattedMessages = messages.map((msg: any) => ({
+            role: msg.role === "assistant" ? "assistant" : "user",
+            content: String(msg.content ?? ""),
+        }));
 
-        const previousMessages = messages.slice(0, -1);
-        const firstUserIndex = previousMessages.findIndex((m: any) => m.role === "user");
-
-        const history = firstUserIndex !== -1
-            ? previousMessages.slice(firstUserIndex).map((msg: any) => ({
-                role: msg.role === "assistant" ? "model" : "user",
-                parts: [{ text: String(msg.content ?? "") }],
-            }))
-            : [];
-
-        const finalHistory = history.filter((msg, index, self) =>
-            index === 0 || msg.role !== self[index - 1].role
-        );
-
-        const chat = model.startChat({ history: finalHistory });
+        // Insert System Prompt at the beginning
+        const chatMessages = [
+            { role: "system", content: systemPrompt },
+            ...formattedMessages
+        ];
 
         // ==============================
         // 8️⃣ Send Message
         // ==============================
-        const result = await chat.sendMessage(lastMessage);
-        let responseText = result.response.text();
+        const completion = await openai.chat.completions.create({
+            messages: chatMessages as any,
+            model: process.env.GROQ_API_KEY ? "llama-3.3-70b-versatile" : "gpt-4o-mini",
+            response_format: { type: "json_object" },
+        });
+
+        let responseText = completion.choices[0]?.message?.content?.trim() || "{}";
 
         // ==============================
         // 9️⃣ Clean & Parse JSON
         // ==============================
-        responseText = responseText
-            .replace(/```json/gi, "")
-            .replace(/```/g, "")
-            .trim();
+        responseText = responseText.replace(/```json/gi, "").replace(/```/g, "").trim();
 
         try {
             const json = JSON.parse(responseText);

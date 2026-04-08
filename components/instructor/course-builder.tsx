@@ -489,6 +489,7 @@ const LessonDialog = ({ editingLesson, onClose, onSave }: LessonDialogProps) => 
     const [uploading, setUploading] = useState(false)
     const [uploadProgress, setUploadProgress] = useState(0)
     const [isGeneratingAI, setIsGeneratingAI] = useState(false)
+    const [aiCustomInstructions, setAiCustomInstructions] = useState("")
     const { user } = useAuth()
 
     useEffect(() => {
@@ -594,7 +595,7 @@ const LessonDialog = ({ editingLesson, onClose, onSave }: LessonDialogProps) => 
         setIsGeneratingAI(true);
         try {
             const context = lessonData.content_url || lessonData.assignment_description || "";
-            const generatedQs = await generateQuizQuestionsWithAI(lessonData.title, context);
+            const generatedQs = await generateQuizQuestionsWithAI(lessonData.title, context, aiCustomInstructions);
 
             if (Array.isArray(generatedQs) && generatedQs.length > 0) {
                 setLessonData({ ...lessonData, questions: [...(lessonData.questions || []), ...generatedQs] });
@@ -688,16 +689,28 @@ const LessonDialog = ({ editingLesson, onClose, onSave }: LessonDialogProps) => 
                             </div>
                         )}
                         {isQuiz && (
-                            <div className="border rounded-lg p-4 bg-muted/20 space-y-4 min-h-[400px]">
-                                <div className="flex items-center justify-between">
-                                    <h3 className="font-semibold flex items-center gap-2">{lessonData.type === 'final_exam' ? <Trophy className="w-4 h-4 text-red-500" /> : <ListChecks className="w-4 h-4" />}Questions Manager ({lessonData.questions?.length || 0})</h3>
-                                    <div className="flex gap-2">
-                                        <Button size="sm" variant="secondary" onClick={handleGenerateAI} disabled={isGeneratingAI}>
-                                            {isGeneratingAI ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Sparkles className="w-4 h-4 mr-1 text-purple-500" />}
-                                            AI Generate
-                                        </Button>
-                                        <Button size="sm" onClick={addQuestion}><Plus className="w-4 h-4 mr-1" /> Add Question</Button>
+                            <div className="border border-gray-200 dark:border-gray-800 rounded-2xl p-6 bg-gray-50/50 dark:bg-gray-900/50 space-y-6 min-h-[400px] shadow-sm">
+                                <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-gray-200 dark:border-gray-800 pb-6">
+                                    <div className="flex-1 space-y-3 w-full">
+                                        <h3 className="font-semibold flex items-center gap-2 text-lg text-gray-900 dark:text-white">
+                                            {lessonData.type === 'final_exam' ? <Trophy className="w-5 h-5 text-yellow-500" /> : <ListChecks className="w-5 h-5 text-primary" />}
+                                            Questions Manager ({lessonData.questions?.length || 0})
+                                        </h3>
+                                        <div className="flex flex-col sm:flex-row gap-3 w-full max-w-xl">
+                                            <Input
+                                                placeholder="Custom AI Instructions (e.g., Make it hard, Focus on React Hooks...)"
+                                                value={aiCustomInstructions}
+                                                onChange={(e) => setAiCustomInstructions(e.target.value)}
+                                                className="flex-1 bg-white dark:bg-[#111] border-gray-200 dark:border-gray-700 shadow-sm"
+                                            />
+                                            <Button size="sm" variant="secondary" onClick={handleGenerateAI} disabled={isGeneratingAI} className="shrink-0 bg-white text-gray-900 border border-gray-200 hover:bg-gray-50 shadow-sm dark:bg-[#1a1a1a] dark:text-white dark:border-gray-700 dark:hover:bg-[#222]">
+                                                {isGeneratingAI ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Sparkles className="w-4 h-4 mr-2 text-primary" />}
+                                                Generate with AI
+                                            </Button>
+                                        </div>
                                     </div>
+
+                                    <Button size="sm" onClick={addQuestion} className="shrink-0 shadow-sm rounded-lg"><Plus className="w-4 h-4 mr-1" /> Add Question</Button>
                                 </div>
                                 <div className="flex flex-col md:flex-row gap-4 h-auto md:h-[450px]">
                                     <div className="w-full md:w-1/3 border-r-0 md:border-r border-b md:border-b-0 pb-4 md:pb-0 pr-0 md:pr-2 overflow-y-auto space-y-2">

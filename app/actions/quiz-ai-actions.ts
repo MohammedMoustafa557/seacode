@@ -2,7 +2,7 @@
 
 import OpenAI from "openai";
 
-export async function generateQuizQuestionsWithAI(lessonTitle: string, lessonContent: string) {
+export async function generateQuizQuestionsWithAI(lessonTitle: string, lessonContent: string, customInstructions: string = "") {
     try {
         const apiKey = process.env.GROQ_API_KEY;
         if (!apiKey) {
@@ -24,7 +24,7 @@ Each question object MUST have:
 
 Create exactly 3 relevant questions based on the title and context. Your entire response must be valid JSON format.`;
 
-        const prompt = `Lesson Title: ${lessonTitle}\n\nLesson Context/Content:\n${lessonContent || "Generate general but relevant programming questions for this topic."}`;
+        const prompt = `Lesson Title: ${lessonTitle}\n\nLesson Context/Content:\n${lessonContent || "Generate general but relevant programming questions for this topic."}\n\nCustom Instructions from Instructor:\n${customInstructions || "None."}`;
 
         const completion = await openai.chat.completions.create({
             messages: [
