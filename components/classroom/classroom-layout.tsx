@@ -22,7 +22,8 @@ import {
   Calendar,
   Share2,
   Search,
-  MoreHorizontal
+  MoreHorizontal,
+  MessageCircle
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/contexts/auth-context";
@@ -431,7 +432,7 @@ export function ClassroomLayout({
         toast({
           title: "Level Up! 🌟",
           description: "You earned +50 XP for passing the Final Exam!",
-          className: "bg-yellow-500 text-gray-900 dark:text-gray-100 border-none",
+          className: "bg-yellow-500 text-foreground border-none",
         });
       }
     }
@@ -461,7 +462,7 @@ export function ClassroomLayout({
       toast({
         title: "Course Completed! 🎓",
         description: "Congratulations! You earned +100 XP.",
-        className: "bg-green-500 text-gray-900 dark:text-gray-100 border-none",
+        className: "bg-green-500 text-foreground border-none",
       });
       setProgressPercentage(100);
     }
@@ -579,16 +580,26 @@ export function ClassroomLayout({
       setProgressPercentage(0);
       return;
     }
-    const totalLessons = course.modules.reduce(
-      (acc, mod) => acc + mod.lessons.length,
-      0
-    );
-    if (totalLessons === 0) {
+
+    let courseLessonCount = 0;
+    let completedCourseLessonCount = 0;
+
+    course.modules.forEach(mod => {
+        mod.lessons.forEach(lesson => {
+            courseLessonCount++;
+            if (completedLessons.has(lesson.id)) {
+                completedCourseLessonCount++;
+            }
+        });
+    });
+
+    if (courseLessonCount === 0) {
       setProgressPercentage(0);
       return;
     }
-    const percentage = Math.round((completedLessons.size / totalLessons) * 100);
-    setProgressPercentage(percentage);
+
+    const percentage = Math.round((completedCourseLessonCount / courseLessonCount) * 100);
+    setProgressPercentage(Math.min(percentage, 100));
   }, [completedLessons, course]);
 
   const currentLessonHasQuiz = activeLesson
@@ -602,11 +613,11 @@ export function ClassroomLayout({
 
 
   const NavigationButtons = () => (
-      <div className="flex items-center justify-center gap-4 py-8 border-t border-gray-200 dark:border-gray-800 mt-8 bg-transparent">
-          <Button variant="outline" size="lg" onClick={goToPreviousLesson} disabled={isFirstLesson || isTransitioning} className="rounded-xl shadow-sm hover:bg-[#3A3D45] transition-colors px-6 text-gray-400 dark:text-gray-400 border-gray-200 dark:border-gray-800 hover:text-gray-900 dark:text-gray-100 bg-transparent">
+      <div className="flex items-center justify-center gap-4 py-8 border-t border-border mt-8 bg-transparent">
+          <Button variant="outline" size="lg" onClick={goToPreviousLesson} disabled={isFirstLesson || isTransitioning} className="rounded-xl shadow-sm hover:bg-[#3A3D45] transition-colors px-6 text-muted-foreground border-border hover:text-foreground bg-transparent">
               <ChevronLeft className="w-4 h-4 mr-2" /> Previous
           </Button>
-          <Button variant="default" size="lg" onClick={goToNextLesson} disabled={isLastLesson || isTransitioning} className="rounded-xl shadow-sm px-6 bg-teal-500 text-gray-900 dark:text-gray-100 hover:bg-teal-600 transition-colors">
+          <Button variant="default" size="lg" onClick={goToNextLesson} disabled={isLastLesson || isTransitioning} className="rounded-xl shadow-sm px-6 bg-teal-500 text-foreground hover:bg-teal-600 transition-colors">
               Next <ChevronRight className="w-4 h-4 ml-2" />
           </Button>
       </div>
@@ -614,7 +625,7 @@ export function ClassroomLayout({
 
   if (authLoading || loading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-gray-50 dark:bg-gray-900">
+      <div className="flex h-screen items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-purple-500" />
       </div>
     );
@@ -622,17 +633,17 @@ export function ClassroomLayout({
 
   if (!isEnrolled || !course) {
     return (
-      <div className="flex h-screen flex-col lg:flex-row items-center justify-center bg-gray-50 dark:bg-gray-900 p-4 text-gray-900 dark:text-gray-100">
-        <Card className="w-full max-w-md text-center border-destructive/20 bg-gray-200 dark:bg-gray-800 border-none text-gray-900 dark:text-gray-100">
+      <div className="flex h-screen flex-col lg:flex-row items-center justify-center bg-background p-4 text-foreground">
+        <Card className="w-full max-w-md text-center border-destructive/20 bg-muted border-none text-foreground">
           <CardContent className="pt-6 space-y-4">
             <div className="mx-auto w-16 h-16 bg-red-500/10 rounded-full flex items-center justify-center mb-4">
               <Lock className="w-8 h-8 text-red-500" />
             </div>
             <h2 className="text-2xl font-bold">Access Denied</h2>
-            <p className="text-gray-400 dark:text-gray-400">
+            <p className="text-muted-foreground">
               Please enroll in this course to access the content.
             </p>
-            <Button onClick={() => router.push("/courses")} className="bg-purple-600 hover:bg-purple-700 text-gray-900 dark:text-gray-100">
+            <Button onClick={() => router.push("/courses")} className="bg-purple-600 hover:bg-purple-700 text-foreground">
               Browse Courses
             </Button>
           </CardContent>
@@ -642,9 +653,9 @@ export function ClassroomLayout({
   }
 
   return (
-    <div className="flex h-screen flex-col bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 font-sans overflow-hidden">
+    <div className="flex h-screen flex-col bg-background text-foreground font-sans overflow-hidden">
       {/* Top Header */}
-      <header className="flex h-[72px] items-center justify-between px-6 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 shrink-0">
+      <header className="flex h-[72px] items-center justify-between px-6 bg-background border-b border-border shrink-0">
         <div className="flex items-center gap-6">
           {/* Logo Placeholder */}
           <div className="flex -space-x-1">
@@ -652,17 +663,17 @@ export function ClassroomLayout({
             <div className="w-6 h-6 bg-yellow-500 rounded-sm transform rotate-45 -translate-y-2" />
             <div className="w-6 h-6 bg-blue-500 rounded-sm transform rotate-45 -translate-x-2" />
           </div>
-          <Link href="/dashboard" className="flex items-center text-sm font-medium text-gray-400 dark:text-gray-400 hover:text-gray-900 dark:text-gray-100 transition-colors">
+          <Link href="/dashboard" className="flex items-center text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
             <ChevronLeft className="w-4 h-4 mr-1" /> Course Overview
           </Link>
         </div>
 
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-3">
-            <span className="text-xs font-bold text-gray-400 dark:text-gray-400 tracking-wider">
+            <span className="text-xs font-bold text-muted-foreground tracking-wider">
               {progressPercentage}% COMPLETE
             </span>
-            <div className="w-32 h-1.5 bg-gray-200 dark:bg-gray-800 rounded-full overflow-hidden">
+            <div className="w-32 h-1.5 bg-muted rounded-full overflow-hidden">
               <div
                 className="h-full bg-teal-400 rounded-full transition-all duration-500 ease-out"
                 style={{ width: `${progressPercentage}%` }}
@@ -670,22 +681,22 @@ export function ClassroomLayout({
             </div>
           </div>
 
-          <div className="flex items-center gap-4 border-l border-gray-200 dark:border-gray-800 pl-6">
-            <button className="text-gray-400 dark:text-gray-400 hover:text-gray-900 dark:text-gray-100 transition-colors">
+          <div className="flex items-center gap-4 border-l border-border pl-6">
+            <button className="text-muted-foreground hover:text-foreground transition-colors">
               <GraduationCap className="w-5 h-5" />
             </button>
-            <button className="text-gray-400 dark:text-gray-400 hover:text-gray-900 dark:text-gray-100 transition-colors relative">
+            <button className="text-muted-foreground hover:text-foreground transition-colors relative">
               <Bell className="w-5 h-5" />
               <span className="absolute top-0 right-0 w-2 h-2 bg-red-500 rounded-full border-2 border-[#1A1D24]"></span>
             </button>
-            <div className="w-8 h-8 bg-teal-500 rounded-full flex items-center justify-center border-2 border-gray-200 dark:border-gray-800 overflow-hidden">
+            <div className="w-8 h-8 bg-teal-500 rounded-full flex items-center justify-center border-2 border-border overflow-hidden">
                {(user as any)?.user_metadata?.avatar_url ? (
                    <img src={(user as any).user_metadata.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
                ) : (
-                   <User className="w-4 h-4 text-gray-900 dark:text-gray-100" />
+                   <User className="w-4 h-4 text-foreground" />
                )}
             </div>
-            <button className="text-gray-400 dark:text-gray-400 hover:text-gray-900 dark:text-gray-100">
+            <button className="text-muted-foreground hover:text-foreground">
                <ChevronDownIcon className="w-4 h-4" />
             </button>
           </div>
@@ -695,22 +706,22 @@ export function ClassroomLayout({
       {/* Main Layout 2-Column */}
       <div className="flex flex-col lg:flex-row flex-1 overflow-hidden">
         {/* Left Content Area */}
-        <div className="flex-1 flex flex-col h-full bg-gray-50 dark:bg-gray-900 overflow-hidden">
+        <div className="flex-1 flex flex-col h-full bg-background overflow-hidden">
 
           {/* Active Lesson Header */}
           <div className="px-10 pt-8 pb-6 flex items-start justify-between shrink-0">
             <div>
               <div className="flex items-center gap-3 mb-2">
-                 <div className="w-10 h-10 bg-gray-200 dark:bg-gray-800 rounded-lg flex items-center justify-center">
+                 <div className="w-10 h-10 bg-muted rounded-lg flex items-center justify-center">
                     {activeLesson?.type === 'video' ? <PlayCircle className="w-5 h-5 text-teal-400" /> :
                      activeLesson?.type === 'article' ? <FileText className="w-5 h-5 text-purple-400" /> :
                      <ListChecks className="w-5 h-5 text-yellow-400" />}
                  </div>
                  <div>
-                    <h2 className="text-sm font-medium text-gray-400 dark:text-gray-400">{course.title}</h2>
-                    <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+                    <h2 className="text-sm font-medium text-muted-foreground">{course.title}</h2>
+                    <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
                       <span className="text-teal-400">{activeModule?.title.split('/')[0] || `Module`}</span>
-                      <span className="text-gray-400 dark:text-gray-500">/</span>
+                      <span className="text-muted-foreground">/</span>
                       {activeLesson?.title}
                     </h1>
                  </div>
@@ -721,7 +732,7 @@ export function ClassroomLayout({
 
           {/* Media/Content Container */}
           <div className="px-10 flex-1 overflow-hidden flex flex-col">
-            <div className={`w-full ${activeLesson?.type === 'video' ? 'aspect-video' : 'flex-1'} bg-white dark:bg-gray-950 rounded-xl overflow-hidden shadow-2xl shrink-0 flex items-center justify-center relative`}>
+            <div className={`w-full ${activeLesson?.type === 'video' ? 'aspect-video' : 'flex-1'} bg-card rounded-xl overflow-hidden shadow-2xl shrink-0 flex items-center justify-center relative`}>
                {activeLesson?.type === "video" ? (
                   <VideoPlayer
                       url={activeLesson?.content_url || undefined}
@@ -729,22 +740,22 @@ export function ClassroomLayout({
                       onVideoEnd={goToNextLesson}
                   />
                ) : activeLesson?.type === "final_exam" ? (
-                  <div className="w-full h-full overflow-auto bg-gray-50 dark:bg-gray-900 p-8">
+                  <div className="w-full h-full overflow-auto bg-background p-8">
                      <FinalExam courseId={courseId} onPassed={handleExamPassed} />
                      <NavigationButtons />
                   </div>
                ) : activeLesson?.type === "quiz" ? (
-                  <div className="w-full h-full overflow-auto bg-gray-50 dark:bg-gray-900 p-8 flex flex-col items-center justify-center">
-                     <div className="text-gray-400 dark:text-gray-400 mb-4">Quiz is available in the Tasks tab below.</div>
-                     <Button onClick={() => setActiveTab('tasks')} className="bg-teal-500 hover:bg-teal-600 text-gray-900 dark:text-gray-100">Go to Tasks</Button>
+                  <div className="w-full h-full overflow-auto bg-background p-8 flex flex-col items-center justify-center">
+                     <div className="text-muted-foreground mb-4">Quiz is available in the Tasks tab below.</div>
+                     <Button onClick={() => setActiveTab('tasks')} className="bg-teal-500 hover:bg-teal-600 text-foreground">Go to Tasks</Button>
                   </div>
                ) : activeLesson?.type === "assignment" ? (
-                  <div className="w-full h-full overflow-auto bg-gray-50 dark:bg-gray-900 p-8 flex flex-col items-center justify-center">
-                      <div className="text-gray-400 dark:text-gray-400 mb-4">Assignment is available in the Tasks tab below.</div>
-                      <Button onClick={() => setActiveTab('tasks')} className="bg-teal-500 hover:bg-teal-600 text-gray-900 dark:text-gray-100">Go to Tasks</Button>
+                  <div className="w-full h-full overflow-auto bg-background p-8 flex flex-col items-center justify-center">
+                      <div className="text-muted-foreground mb-4">Assignment is available in the Tasks tab below.</div>
+                      <Button onClick={() => setActiveTab('tasks')} className="bg-teal-500 hover:bg-teal-600 text-foreground">Go to Tasks</Button>
                   </div>
                ) : activeLesson?.type === "article" ? (
-                  <div className="w-full h-full overflow-auto bg-gray-50 dark:bg-gray-900 p-8">
+                  <div className="w-full h-full overflow-auto bg-background p-8">
                        <div className="prose prose-invert max-w-none">
                            {activeLesson.pdf_url && (
                               <iframe src={activeLesson.pdf_url} className="w-full h-auto min-h-[500px] lg:h-[600px] border-0 mb-4 rounded-lg" title="PDF" />
@@ -759,7 +770,7 @@ export function ClassroomLayout({
 
                {/* Custom Video Controls Placeholder Overlay (To match image strictly if not using default player) */}
                {activeLesson?.type === 'video' && (
-                  <div className="absolute bottom-0 left-0 right-0 h-12 bg-gray-50 dark:bg-gray-900/90 backdrop-blur flex items-center px-4 gap-4 border-t border-gray-200 dark:border-gray-800 opacity-0 hover:opacity-100 transition-opacity">
+                  <div className="absolute bottom-0 left-0 right-0 h-12 bg-background/90 backdrop-blur flex items-center px-4 gap-4 border-t border-border opacity-0 hover:opacity-100 transition-opacity">
                       {/* Assuming VideoPlayer handles its own controls, this is purely visual mapping if needed */}
                   </div>
                )}
@@ -768,36 +779,36 @@ export function ClassroomLayout({
             {/* Bottom Tabs */}
             <div className="mt-8 flex-1 flex flex-col min-h-0">
                <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col h-full w-full">
-                  <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800">
+                  <div className="flex items-center justify-between border-b border-border">
                       <TabsList className="bg-transparent h-auto p-0 flex gap-8">
-                        <TabsTrigger value="overview" className="text-lg font-bold text-gray-400 dark:text-gray-500 data-[state=active]:text-gray-900 dark:text-gray-100 data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-white rounded-none pb-4 px-0 shadow-none">
+                        <TabsTrigger value="overview" className="text-lg font-bold text-muted-foreground data-[state=active]:text-foreground data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-white rounded-none pb-4 px-0 shadow-none">
                           Overview
                         </TabsTrigger>
-                        <TabsTrigger value="chat" className="text-lg font-bold text-gray-400 dark:text-gray-500 data-[state=active]:text-gray-900 dark:text-gray-100 data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-white rounded-none pb-4 px-0 shadow-none">
+                        <TabsTrigger value="chat" className="text-lg font-bold text-muted-foreground data-[state=active]:text-foreground data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-white rounded-none pb-4 px-0 shadow-none">
                           Live Chat
                         </TabsTrigger>
-                        <TabsTrigger value="tasks" className="text-lg font-bold text-gray-400 dark:text-gray-500 data-[state=active]:text-gray-900 dark:text-gray-100 data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-white rounded-none pb-4 px-0 shadow-none">
+                        <TabsTrigger value="tasks" className="text-lg font-bold text-muted-foreground data-[state=active]:text-foreground data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-white rounded-none pb-4 px-0 shadow-none">
                           Tasks
                           {(currentLessonHasQuiz || activeLesson?.has_assignment) && (
                               <span className="ml-2 w-1.5 h-1.5 rounded-full bg-teal-400 inline-block mb-1" />
                           )}
                         </TabsTrigger>
-                        <TabsTrigger value="workspace" className="text-lg font-bold text-gray-400 dark:text-gray-500 data-[state=active]:text-gray-900 dark:text-gray-100 data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-white rounded-none pb-4 px-0 shadow-none">
+                        <TabsTrigger value="workspace" className="text-lg font-bold text-muted-foreground data-[state=active]:text-foreground data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-white rounded-none pb-4 px-0 shadow-none">
                           Workspace
                         </TabsTrigger>
-                        <TabsTrigger value="ai-grader" className="text-lg font-bold text-gray-400 dark:text-gray-500 data-[state=active]:text-gray-900 dark:text-gray-100 data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-white rounded-none pb-4 px-0 shadow-none">
+                        <TabsTrigger value="ai-grader" className="text-lg font-bold text-muted-foreground data-[state=active]:text-foreground data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-white rounded-none pb-4 px-0 shadow-none">
                           AI Tutor
                         </TabsTrigger>
                       </TabsList>
                       <div className="flex gap-2 pb-4">
-                          <Button variant="ghost" size="sm" className="text-xs bg-gray-200 dark:bg-gray-800 hover:bg-[#3A3D45] text-gray-900 dark:text-gray-100 rounded-full px-4 h-8">ADD NOTE</Button>
-                          <Button variant="ghost" size="icon" className="h-8 w-8 text-gray-400 dark:text-gray-400 hover:text-gray-900 dark:text-gray-100"><MoreHorizontal className="w-5 h-5"/></Button>
+                          <Button variant="ghost" size="sm" className="text-xs bg-muted hover:bg-[#3A3D45] text-foreground rounded-full px-4 h-8">ADD NOTE</Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground"><MoreHorizontal className="w-5 h-5"/></Button>
                       </div>
                   </div>
 
                   <div className="flex-1 overflow-auto mt-6 pb-10">
                       <TabsContent value="overview" className="m-0 h-full overflow-auto">
-                          <div className="text-gray-400 dark:text-gray-400 leading-relaxed max-w-3xl">
+                          <div className="text-muted-foreground leading-relaxed max-w-3xl">
                               {activeLesson?.type === 'article' && activeLesson.content_url ? (
                                    <div className="prose prose-invert max-w-none">
                                        <ReactMarkdown>{activeLesson.content_url}</ReactMarkdown>
@@ -810,7 +821,7 @@ export function ClassroomLayout({
                       </TabsContent>
 
                       <TabsContent value="chat" className="m-0 h-auto min-h-[400px] lg:h-[500px]">
-                         <div className="h-full bg-white dark:bg-gray-950 rounded-xl overflow-hidden border border-gray-200 dark:border-gray-800">
+                         <div className="h-full bg-card rounded-xl overflow-hidden border border-border">
                             <LiveChat courseId={courseId} isInstructor={!!(user && course && user.id === course.instructor_id)} />
                          </div>
                       </TabsContent>
@@ -822,16 +833,16 @@ export function ClassroomLayout({
                             ) : activeLesson?.has_assignment ? (
                                 <AssignmentSubmission courseId={courseId} lessonId={activeLesson?.id || ''} lessonTitle={activeLesson?.title || ''} assignmentDescription={activeLesson?.assignment_description} />
                             ) : (
-                                <div className="text-gray-400 dark:text-gray-500 text-center py-10">No tasks for this lesson.</div>
+                                <div className="text-muted-foreground text-center py-10">No tasks for this lesson.</div>
                             )}
                           </div>
                       </TabsContent>
 
-                      <TabsContent value="workspace" className="m-0 h-auto min-h-[500px] lg:h-[600px] bg-white dark:bg-gray-950 rounded-xl overflow-hidden border border-gray-200 dark:border-gray-800">
+                      <TabsContent value="workspace" className="m-0 h-auto min-h-[500px] lg:h-[600px] bg-card rounded-xl overflow-hidden border border-border">
                          <CodeWorkspace code={workspaceCode} setCode={setWorkspaceCode} selectedLanguage={selectedWorkspaceLanguage} onLanguageChange={handleWorkspaceLanguageChange} supportedLanguages={supportedLanguages} onTerminalChange={setTerminalOutput} />
                       </TabsContent>
 
-                      <TabsContent value="ai-grader" className="m-0 h-auto min-h-[500px] lg:h-[600px] bg-white dark:bg-gray-950 rounded-xl overflow-hidden border border-gray-200 dark:border-gray-800">
+                      <TabsContent value="ai-grader" className="m-0 h-auto min-h-[500px] lg:h-[600px] bg-card rounded-xl overflow-hidden border border-border">
                          <ClassroomAI terminalOutput={terminalOutput} language={selectedWorkspaceLanguage.language} challengeGoal={activeLesson?.title} />
                       </TabsContent>
                   </div>
@@ -841,16 +852,16 @@ export function ClassroomLayout({
         </div>
 
         {/* Right Sidebar (Curriculum) */}
-        <div className="w-full lg:w-80 xl:w-96 bg-gray-50 dark:bg-gray-900 border-l border-gray-200 dark:border-gray-800 flex flex-col shrink-0 z-10">
+        <div className="w-full lg:w-80 xl:w-96 bg-background border-l border-border flex flex-col shrink-0 z-10">
             {/* Sidebar Tools */}
             <div className="flex justify-end gap-3 p-6 pb-2">
-                <button className="w-10 h-10 rounded-full bg-gray-200 dark:bg-gray-800 hover:bg-[#3A3D45] flex items-center justify-center text-gray-400 dark:text-gray-400 transition-colors">
+                <button className="w-10 h-10 rounded-full bg-muted hover:bg-[#3A3D45] flex items-center justify-center text-muted-foreground transition-colors">
                     <Calendar className="w-4 h-4" />
                 </button>
-                <button className="w-10 h-10 rounded-full bg-gray-200 dark:bg-gray-800 hover:bg-[#3A3D45] flex items-center justify-center text-gray-400 dark:text-gray-400 transition-colors">
+                <button className="w-10 h-10 rounded-full bg-muted hover:bg-[#3A3D45] flex items-center justify-center text-muted-foreground transition-colors">
                     <Share2 className="w-4 h-4" />
                 </button>
-                <button className="w-10 h-10 rounded-full bg-gray-200 dark:bg-gray-800 hover:bg-[#3A3D45] flex items-center justify-center text-gray-400 dark:text-gray-400 transition-colors">
+                <button className="w-10 h-10 rounded-full bg-muted hover:bg-[#3A3D45] flex items-center justify-center text-muted-foreground transition-colors">
                     <Search className="w-4 h-4" />
                 </button>
             </div>
@@ -861,13 +872,13 @@ export function ClassroomLayout({
                        const isModuleActive = activeModule?.id === module.id;
 
                        return (
-                       <div key={module.id} className="rounded-xl overflow-hidden bg-white dark:bg-gray-900/50 border border-gray-200 dark:border-gray-800">
+                       <div key={module.id} className="rounded-xl overflow-hidden bg-card border border-border">
                            {/* Module Header */}
-                           <div className="px-5 py-4 flex items-center gap-4 bg-gray-200 dark:bg-gray-800/50">
-                               <div className="w-8 h-8 rounded-full bg-white text-gray-900 dark:text-gray-900 flex items-center justify-center font-bold text-sm shrink-0">
+                           <div className="px-5 py-4 flex items-center gap-4 bg-muted/50">
+                               <div className="w-8 h-8 rounded-full bg-white text-foreground flex items-center justify-center font-bold text-sm shrink-0">
                                    {mIndex + 1}
                                </div>
-                               <h3 className="font-bold text-gray-900 dark:text-gray-100 tracking-wide uppercase text-sm">{module.title}</h3>
+                               <h3 className="font-bold text-foreground tracking-wide uppercase text-sm">{module.title}</h3>
                            </div>
 
                            {/* Lesson List */}
@@ -880,7 +891,7 @@ export function ClassroomLayout({
                                    <div
                                       key={lesson.id}
                                       onClick={() => handleLessonChange(lesson, module)}
-                                      className={`relative px-5 py-3 pr-4 flex items-start gap-4 cursor-pointer hover:bg-gray-200 dark:bg-gray-800/50 transition-colors ${isActive ? 'bg-gray-200 dark:bg-gray-800/30' : ''}`}
+                                      className={`relative px-5 py-3 pr-4 flex items-start gap-4 cursor-pointer hover:bg-muted/50 transition-colors ${isActive ? 'bg-muted/30' : ''}`}
                                    >
                                        {isActive && (
                                            <div className="absolute left-0 top-0 bottom-0 w-1 bg-teal-400 shadow-[0_0_8px_rgba(45,212,191,0.5)]" />
@@ -891,7 +902,7 @@ export function ClassroomLayout({
                                               <PlayCircle className="w-4 h-4 text-teal-400" />
                                           ) : isCompleted ? (
                                               <div className="w-4 h-4 rounded-full bg-[#FF7A59] flex items-center justify-center">
-                                                  <CheckCircle2 className="w-3 h-3 text-gray-900 dark:text-gray-100" />
+                                                  <CheckCircle2 className="w-3 h-3 text-foreground" />
                                               </div>
                                           ) : (
                                               <div className="w-4 h-4 rounded-full border border-gray-600" />
@@ -899,12 +910,12 @@ export function ClassroomLayout({
                                        </div>
 
                                        <div className="flex-1 min-w-0">
-                                           <p className={`text-sm font-medium ${isActive ? 'text-teal-400' : isCompleted ? 'text-gray-400 dark:text-gray-400 line-through decoration-gray-600' : 'text-gray-600 dark:text-gray-300'}`}>
+                                           <p className={`text-sm font-medium ${isActive ? 'text-teal-400' : isCompleted ? 'text-muted-foreground line-through decoration-gray-600' : 'text-muted-foreground'}`}>
                                                {lesson.title}
                                            </p>
                                        </div>
 
-                                       <div className="shrink-0 text-xs font-medium text-gray-400 dark:text-gray-500 mt-0.5">
+                                       <div className="shrink-0 text-xs font-medium text-muted-foreground mt-0.5">
                                            {lesson.duration ? `${lesson.duration}M` : ''}
                                        </div>
                                    </div>
