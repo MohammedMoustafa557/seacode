@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { QRCodeSVG } from "qrcode.react"
 import { toast } from "sonner"
 import { createClient } from "@/utils/supabase/client"
+import { GroupWorkspace } from "./group-workspace"
 
 const meetups = [
   {
@@ -51,6 +52,7 @@ export function OfflineMap() {
   const [showQR, setShowQR] = useState(false)
   const [checkedInMeetups, setCheckedInMeetups] = useState<Record<number, boolean>>({})
   const [userId, setUserId] = useState<string | null>(null)
+  const [activeWorkspaceMeetup, setActiveWorkspaceMeetup] = useState<(typeof meetups)[0] | null>(null)
 
   useEffect(() => {
     const fetchUser = async () => {
@@ -75,7 +77,17 @@ export function OfflineMap() {
 
     setTimeout(() => {
       setShowQR(false)
+      setActiveWorkspaceMeetup(selectedMeetup)
     }, 2000)
+  }
+
+  if (activeWorkspaceMeetup) {
+    return (
+      <GroupWorkspace
+        meetup={activeWorkspaceMeetup}
+        onExit={() => setActiveWorkspaceMeetup(null)}
+      />
+    )
   }
 
   return (
