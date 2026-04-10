@@ -30,6 +30,7 @@ export function OfflineMap() {
   const [showQR, setShowQR] = useState(false)
   const [joinedMeetups, setJoinedMeetups] = useState<Record<string, boolean>>({})
   const [checkedInMeetups, setCheckedInMeetups] = useState<Record<string, boolean>>({})
+  const [xpAwardedMeetups, setXpAwardedMeetups] = useState<Record<string, boolean>>({})
   const [userId, setUserId] = useState<string | null>(null)
   const [activeWorkspaceMeetup, setActiveWorkspaceMeetup] = useState<Meetup | null>(null)
   const [isTransitioning, setIsTransitioning] = useState(false)
@@ -93,15 +94,18 @@ export function OfflineMap() {
         if (attendance) {
           const joined: Record<string, boolean> = {}
           const checkedIn: Record<string, boolean> = {}
+          const xpAwarded: Record<string, boolean> = {}
           attendance.forEach(a => {
             if (a.status === 'joined') joined[a.meetup_id] = true
             if (a.status === 'checked_in') {
               joined[a.meetup_id] = true
               checkedIn[a.meetup_id] = true
+              if (a.xp_awarded) xpAwarded[a.meetup_id] = true
             }
           })
           setJoinedMeetups(joined)
           setCheckedInMeetups(checkedIn)
+          setXpAwardedMeetups(xpAwarded)
         }
       }
     }
@@ -154,33 +158,40 @@ export function OfflineMap() {
           xp_awarded: true
         }, { onConflict: 'meetup_id, user_id' })
 
-      // 2. Call RPC to increment XP
-      await supabase.rpc('increment_user_xp', {
-        user_id_param: userId,
-        xp_amount: 100
-      })
+      // 2. Call RPC to increment XP (Guard against double-awarding)
+      const isAlreadyAwarded = xpAwardedMeetups[selectedMeetup.id]
+      if (!isAlreadyAwarded) {
+        await supabase.rpc('increment_user_xp', {
+          user_id_param: userId,
+          xp_amount: 100
+        })
+        setXpAwardedMeetups(prev => ({ ...prev, [selectedMeetup.id]: true }))
+      }
 
-      triggerSuccess()
+      triggerSuccess(isAlreadyAwarded)
     } catch (err) {
       console.error(err)
       triggerSuccess() // Fallback for mock mode
     }
   }
 
-  const triggerSuccess = () => {
+  const triggerSuccess = (isAlreadyAwarded = false) => {
     setCheckedInMeetups((prev) => ({
       ...prev,
       [selectedMeetup!.id]: true,
     }))
 
-    confetti({
-      particleCount: 100,
-      spread: 70,
-      origin: { y: 0.6 },
-      colors: ['#a855f7', '#ffffff']
-    })
-
-    toast.success("Check-in successful! +100 XP earned.")
+    if (!isAlreadyAwarded) {
+      confetti({
+        particleCount: 100,
+        spread: 70,
+        origin: { y: 0.6 },
+        colors: ['#a855f7', '#ffffff']
+      })
+      toast.success("Check-in successful! +100 XP earned.")
+    } else {
+      toast.success("Welcome back to the workspace!")
+    }
 
     setIsTransitioning(true)
     setTimeout(() => {

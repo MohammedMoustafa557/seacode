@@ -31,6 +31,11 @@ interface Message {
   sender?: string
 }
 
+const isValidUUID = (uuid: string) => {
+  const regex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  return regex.test(uuid);
+};
+
 export function GroupWorkspace({ meetup, onExit }: GroupWorkspaceProps) {
   const [messages, setMessages] = useState<Message[]>([])
   const [chatInput, setChatInput] = useState("")
@@ -39,6 +44,8 @@ export function GroupWorkspace({ meetup, onExit }: GroupWorkspaceProps) {
   const [typingUsers, setTypingUsers] = useState<string[]>([])
   const [currentUserId, setCurrentUserId] = useState<string>("")
   const [currentUserName, setCurrentUserName] = useState<string>("Guest")
+  const [isJoined, setIsJoined] = useState(false)
+  const [xpAwarded, setXpAwarded] = useState(false)
 
   const supabase = createClient()
   const channelRef = useRef<any>(null)
@@ -52,19 +59,41 @@ export function GroupWorkspace({ meetup, onExit }: GroupWorkspaceProps) {
         setCurrentUserName(user.user_metadata?.name || user.email?.split('@')[0] || "User")
       }
 
-      // Fetch existing messages
-      const { data: existingMessages } = await supabase
-        .from('meetup_messages')
-        .select('*')
-        .eq('meetup_id', meetup.id)
-        .order('created_at', { ascending: true })
+      if (isValidUUID(meetup.id)) {
+        if (user) {
+          // Check Presence First
+          const { data: attendeeRecord } = await supabase
+            .from('meetup_attendees')
+            .select('status, xp_awarded')
+            .eq('user_id', user.id)
+            .eq('meetup_id', meetup.id)
+            .single()
 
-      if (existingMessages) {
-        setMessages(existingMessages)
+          if (attendeeRecord) {
+            setIsJoined(true)
+            setXpAwarded(attendeeRecord.xp_awarded)
+          }
+        }
+
+        // Fetch existing messages
+        const { data: existingMessages } = await supabase
+          .from('meetup_messages')
+          .select('*')
+          .eq('meetup_id', meetup.id)
+          .order('created_at', { ascending: true })
+
+        if (existingMessages && existingMessages.length > 0) {
+          setMessages(existingMessages)
+        } else {
+          setMessages([
+            { id: 'sys1', meetup_id: meetup.id, user_id: 'system', content: 'Welcome to the Group Workspace!', created_at: new Date().toISOString(), isAi: true, sender: 'System' },
+            { id: 'ai1', meetup_id: meetup.id, user_id: 'ai', content: 'Hello! I am your AI Tutor. Mention @ai if you need help.', created_at: new Date().toISOString(), isAi: true, sender: 'AI Tutor' }
+          ])
+        }
       } else {
+        // Fallback for mock non-uuid data
         setMessages([
-          { id: 'sys1', meetup_id: meetup.id, user_id: 'system', content: 'Welcome to the Group Workspace!', created_at: new Date().toISOString(), isAi: true, sender: 'System' },
-          { id: 'ai1', meetup_id: meetup.id, user_id: 'ai', content: 'Hello! I am your AI Tutor. Mention @ai if you need help.', created_at: new Date().toISOString(), isAi: true, sender: 'AI Tutor' }
+          { id: 'sys1', meetup_id: meetup.id, user_id: 'system', content: 'Welcome to the Group Workspace (Mock)!', created_at: new Date().toISOString(), isAi: true, sender: 'System' },
         ])
       }
 
@@ -149,17 +178,28 @@ export function GroupWorkspace({ meetup, onExit }: GroupWorkspaceProps) {
     // Optimistic UI update could go here if not relying solely on DB subscription
     // But since we have realtime postgres_changes, we just insert.
 
-    const { error } = await supabase
-      .from('meetup_messages')
-      .insert({
+    if (isValidUUID(meetup.id)) {
+      const { error } = await supabase
+        .from('meetup_messages')
+        .insert({
+          meetup_id: meetup.id,
+          user_id: currentUserId,
+          content: newMsg
+        })
+
+      if (error) {
+        toast.error("Failed to send message")
+        console.error('Chat Error:', error.message)
+      }
+    } else {
+      // Mock insert for non-UUIDs
+      setMessages(prev => [...prev, {
+        id: 'mock-' + Date.now(),
         meetup_id: meetup.id,
         user_id: currentUserId,
-        content: newMsg
-      })
-
-    if (error) {
-      toast.error("Failed to send message")
-      console.error(error)
+        content: newMsg,
+        created_at: new Date().toISOString()
+      }])
     }
 
     // AI Tutor mock trigger
