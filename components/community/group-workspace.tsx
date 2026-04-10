@@ -1,17 +1,19 @@
 "use client"
 
-import { useState } from "react"
-import { Users, LogOut, Send, Bot, Terminal, Code2 } from "lucide-react"
+import { useState, useEffect, useRef } from "react"
+import { Users, LogOut, Send, Bot, Code2, Menu, Activity } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { createClient } from "@/utils/supabase/client"
+import { toast } from "sonner"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 interface MeetupDetails {
-  id: number
+  id: string
   title: string
   attendees: number
-  maxAttendees: number
+  max_attendees: number
 }
 
 interface GroupWorkspaceProps {
@@ -19,124 +21,343 @@ interface GroupWorkspaceProps {
   onExit: () => void
 }
 
-export function GroupWorkspace({ meetup, onExit }: GroupWorkspaceProps) {
-  const [chatMessage, setChatMessage] = useState("")
+interface Message {
+  id: string
+  meetup_id: string
+  user_id: string
+  content: string
+  created_at: string
+  isAi?: boolean
+  sender?: string
+}
 
-  const mockChatMessages = [
-    { id: 1, sender: "System", text: "Welcome to the Group Workspace!", isSystem: true },
-    { id: 2, sender: "AI Tutor", text: "Hello everyone! Today we will be building a Responsive Navigation Bar. Let me know if you need any hints.", isAi: true },
-    { id: 3, sender: "Ahmed", text: "I'll start setting up the HTML structure.", isAi: false },
-    { id: 4, sender: "Sara", text: "Great, I'll prepare the base CSS variables.", isAi: false }
-  ]
+export function GroupWorkspace({ meetup, onExit }: GroupWorkspaceProps) {
+  const [messages, setMessages] = useState<Message[]>([])
+  const [chatInput, setChatInput] = useState("")
+  const [code, setCode] = useState("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>Responsive Nav</title>\n</head>\n<body>\n  <nav class=\"navbar\">\n    <div class=\"brand\">Logo</div>\n  </nav>\n</body>\n</html>")
+  const [activeUsers, setActiveUsers] = useState<any[]>([])
+  const [typingUsers, setTypingUsers] = useState<string[]>([])
+  const [currentUserId, setCurrentUserId] = useState<string>("")
+  const [currentUserName, setCurrentUserName] = useState<string>("Guest")
+
+  const supabase = createClient()
+  const channelRef = useRef<any>(null)
+  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+
+  useEffect(() => {
+    const init = async () => {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user) {
+        setCurrentUserId(user.id)
+        setCurrentUserName(user.user_metadata?.name || user.email?.split('@')[0] || "User")
+      }
+
+      // Fetch existing messages
+      const { data: existingMessages } = await supabase
+        .from('meetup_messages')
+        .select('*')
+        .eq('meetup_id', meetup.id)
+        .order('created_at', { ascending: true })
+
+      if (existingMessages) {
+        setMessages(existingMessages)
+      } else {
+        setMessages([
+          { id: 'sys1', meetup_id: meetup.id, user_id: 'system', content: 'Welcome to the Group Workspace!', created_at: new Date().toISOString(), isAi: true, sender: 'System' },
+          { id: 'ai1', meetup_id: meetup.id, user_id: 'ai', content: 'Hello! I am your AI Tutor. Mention @ai if you need help.', created_at: new Date().toISOString(), isAi: true, sender: 'AI Tutor' }
+        ])
+      }
+
+      // Setup Realtime Channel
+      const room = supabase.channel(`workspace:${meetup.id}`, {
+        config: {
+          presence: { key: user?.id || 'guest-' + Math.random() },
+          broadcast: { self: true }
+        }
+      })
+
+      channelRef.current = room
+
+      room
+        .on('presence', { event: 'sync' }, () => {
+          const state = room.presenceState()
+          const users = Object.values(state).flat()
+          setActiveUsers(users)
+        })
+        .on('broadcast', { event: 'code-update' }, ({ payload }) => {
+          if (payload.userId !== currentUserId) {
+            setCode(payload.code)
+
+            // Handle typing indicator
+            if (!typingUsers.includes(payload.userName)) {
+              setTypingUsers(prev => [...prev, payload.userName])
+            }
+            if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current)
+            typingTimeoutRef.current = setTimeout(() => {
+              setTypingUsers([])
+            }, 1500)
+          }
+        })
+        .on('postgres_changes', {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'meetup_messages',
+          filter: `meetup_id=eq.${meetup.id}`
+        }, (payload) => {
+          setMessages(prev => [...prev, payload.new as Message])
+        })
+        .subscribe(async (status) => {
+          if (status === 'SUBSCRIBED') {
+            await room.track({
+              user_id: user?.id,
+              name: user?.user_metadata?.name || user?.email?.split('@')[0] || "Guest",
+              online_at: new Date().toISOString()
+            })
+          }
+        })
+    }
+
+    init()
+
+    return () => {
+      if (channelRef.current) {
+        channelRef.current.unsubscribe()
+      }
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current)
+    }
+  }, [meetup.id, currentUserId])
+
+  const handleCodeChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const newCode = e.target.value
+    setCode(newCode)
+
+    if (channelRef.current) {
+      channelRef.current.send({
+        type: 'broadcast',
+        event: 'code-update',
+        payload: { code: newCode, userId: currentUserId, userName: currentUserName }
+      })
+    }
+  }
+
+  const sendMessage = async () => {
+    if (!chatInput.trim() || !currentUserId) return
+
+    const newMsg = chatInput
+    setChatInput("")
+
+    // Optimistic UI update could go here if not relying solely on DB subscription
+    // But since we have realtime postgres_changes, we just insert.
+
+    const { error } = await supabase
+      .from('meetup_messages')
+      .insert({
+        meetup_id: meetup.id,
+        user_id: currentUserId,
+        content: newMsg
+      })
+
+    if (error) {
+      toast.error("Failed to send message")
+      console.error(error)
+    }
+
+    // AI Tutor mock trigger
+    if (newMsg.includes("@ai")) {
+      setTimeout(() => {
+        setMessages(prev => [...prev, {
+          id: 'ai-' + Date.now(),
+          meetup_id: meetup.id,
+          user_id: 'ai',
+          content: "I see you mentioned me! How can I help you with the navigation bar?",
+          created_at: new Date().toISOString(),
+          isAi: true,
+          sender: 'AI Tutor'
+        }])
+      }, 1000)
+    }
+  }
 
   return (
-    <div className="flex h-[calc(100vh-8rem)] flex-col bg-[#0a0a0c] text-white rounded-xl overflow-hidden border border-white/5">
+    <div className="flex h-[calc(100vh-8rem)] flex-col bg-[#0a0a0c] text-white rounded-xl overflow-hidden border border-white/5 shadow-2xl">
       {/* Header */}
       <div className="flex items-center justify-between border-b border-white/5 bg-[#111115] px-6 py-4">
         <div>
           <h2 className="text-xl font-bold tracking-tight">{meetup.title}</h2>
-          <div className="flex items-center gap-2 mt-1 text-sm text-muted-foreground">
-            <Users className="h-4 w-4 text-[#a855f7]" />
-            <span>{meetup.attendees}/{meetup.maxAttendees} Members Present</span>
+          <div className="flex items-center gap-4 mt-1">
+            <div className="flex items-center gap-1.5 text-sm text-gray-400">
+              <Activity className="h-4 w-4 text-green-500 animate-pulse" />
+              <span>{activeUsers.length} Active Now</span>
+            </div>
+            <div className="flex items-center gap-1.5 text-sm text-gray-400">
+              <Users className="h-4 w-4 text-[#a855f7]" />
+              <span>{meetup.attendees}/{meetup.max_attendees} Total Joined</span>
+            </div>
           </div>
         </div>
         <Button variant="ghost" onClick={onExit} className="text-red-400 hover:text-red-300 hover:bg-red-400/10 transition-colors">
           <LogOut className="mr-2 h-4 w-4" />
-          Exit Workspace
+          <span className="hidden sm:inline">Exit Workspace</span>
         </Button>
       </div>
 
-      {/* Main Layout */}
-      <div className="flex flex-1 overflow-hidden">
-        {/* Left Column: Task & Editor */}
-        <div className="flex flex-1 flex-col border-r border-white/5">
-          {/* Task Area */}
-          <div className="border-b border-white/5 bg-[#111115]/50 p-4">
-            <div className="flex items-center gap-2 text-[#a855f7] mb-2">
-              <Code2 className="h-5 w-5" />
-              <h3 className="font-semibold">Today's Challenge</h3>
-            </div>
-            <p className="text-sm text-gray-300">
-              Build a Responsive Navigation Bar using standard HTML/CSS. Ensure it collapses into a hamburger menu on mobile devices.
-            </p>
+      {/* Desktop Layout (3-column) vs Mobile Layout (Tabs) */}
+
+      {/* Desktop View */}
+      <div className="hidden lg:flex flex-1 overflow-hidden">
+        {/* Left: Task Panel */}
+        <div className="w-1/4 border-r border-white/5 bg-[#0e0e12] flex flex-col">
+          <div className="p-4 border-b border-white/5 flex items-center gap-2 text-[#a855f7] bg-white/[0.02]">
+            <Activity className="h-5 w-5" />
+            <h3 className="font-semibold">Current Goal</h3>
           </div>
-
-          {/* Collaborative Editor (Mock) */}
-          <div className="flex-1 relative bg-[#0e0e12] font-mono text-sm overflow-hidden flex flex-col">
-            <div className="flex items-center bg-[#18181f] px-4 py-2 border-b border-white/5 text-xs text-gray-400">
-              <Terminal className="h-4 w-4 mr-2" />
-              index.html
-            </div>
-            <div className="p-4 flex-1 overflow-auto">
-              <pre className="text-gray-300">
-<code><span className="text-gray-500">&lt;!DOCTYPE html&gt;</span>
-<span className="text-blue-400">&lt;html</span> <span className="text-purple-400">lang</span>=<span className="text-green-400">"en"</span><span className="text-blue-400">&gt;</span>
-<span className="text-blue-400">&lt;head&gt;</span>
-  <span className="text-blue-400">&lt;meta</span> <span className="text-purple-400">charset</span>=<span className="text-green-400">"UTF-8"</span><span className="text-blue-400">&gt;</span>
-  <span className="text-blue-400">&lt;title&gt;</span>Responsive Nav<span className="text-blue-400">&lt;/title&gt;</span>
-  <span className="text-blue-400">&lt;link</span> <span className="text-purple-400">rel</span>=<span className="text-green-400">"stylesheet"</span> <span className="text-purple-400">href</span>=<span className="text-green-400">"style.css"</span><span className="text-blue-400">&gt;</span>
-<span className="text-blue-400">&lt;/head&gt;</span>
-<span className="text-blue-400">&lt;body&gt;</span>
-  <span className="text-blue-400">&lt;nav</span> <span className="text-purple-400">class</span>=<span className="text-green-400">"navbar"</span><span className="text-blue-400">&gt;</span>
-    <span className="text-gray-500">&lt;!-- Brand --&gt;</span>
-    <span className="text-blue-400">&lt;div</span> <span className="text-purple-400">class</span>=<span className="text-green-400">"brand"</span><span className="text-blue-400">&gt;</span>Logo<span className="text-blue-400">&lt;/div&gt;</span>
-
-    <span className="relative">
-      <span className="text-gray-500">&lt;!-- Links will go here --&gt;</span>
-      {/* Mock Cursor */}
-      <div className="absolute top-0 -left-1 h-4 w-[2px] bg-blue-500 animate-pulse"></div>
-      <div className="absolute -top-4 -left-1 bg-blue-500 text-white text-[10px] px-1 rounded rounded-bl-none z-10">
-        Ahmed
-      </div>
-    </span>
-  <span className="text-blue-400">&lt;/nav&gt;</span>
-<span className="text-blue-400">&lt;/body&gt;</span>
-<span className="text-blue-400">&lt;/html&gt;</span></code>
-              </pre>
-            </div>
+          <div className="p-4">
+            <h4 className="font-medium text-white mb-2">Build a Responsive Navigation Bar</h4>
+            <p className="text-sm text-gray-400 leading-relaxed">
+              Use standard HTML/CSS to build the navbar. Ensure it collapses into a hamburger menu on devices smaller than 768px. Collaborate in the editor!
+            </p>
           </div>
         </div>
 
-        {/* Right Column: Group Chat */}
+        {/* Center: Collaborative Editor */}
+        <div className="flex-1 flex flex-col bg-[#0e0e12] relative border-r border-white/5">
+          <div className="flex items-center justify-between bg-[#18181f] px-4 py-2 border-b border-white/5 text-xs text-gray-400">
+            <div className="flex items-center">
+              <Code2 className="h-4 w-4 mr-2" />
+              index.html
+            </div>
+            {typingUsers.length > 0 && (
+              <span className="text-[#a855f7] animate-pulse">
+                {typingUsers.join(", ")} {typingUsers.length > 1 ? "are" : "is"} typing...
+              </span>
+            )}
+          </div>
+          <textarea
+            value={code}
+            onChange={handleCodeChange}
+            className="flex-1 w-full bg-transparent p-4 font-mono text-sm text-gray-300 resize-none outline-none focus:ring-0"
+            spellCheck="false"
+          />
+        </div>
+
+        {/* Right: Sidebar Chat */}
         <div className="w-80 flex flex-col bg-[#111115]">
-          <div className="p-4 border-b border-white/5 font-semibold text-sm">
-            Group Discussion
+          <div className="p-4 border-b border-white/5 font-semibold text-sm flex items-center gap-2">
+            <Users className="h-4 w-4" />
+            Live Chat
           </div>
           <ScrollArea className="flex-1 p-4">
             <div className="space-y-4">
-              {mockChatMessages.map((msg) => (
-                <div key={msg.id} className={`flex flex-col ${msg.isSystem ? 'items-center' : 'items-start'}`}>
-                  {msg.isSystem ? (
-                    <span className="text-xs text-muted-foreground bg-white/5 px-2 py-1 rounded-full">{msg.text}</span>
+              {messages.map((msg) => (
+                <div key={msg.id} className={`flex flex-col ${msg.user_id === 'system' ? 'items-center' : 'items-start'}`}>
+                  {msg.user_id === 'system' ? (
+                    <span className="text-[10px] text-gray-500 bg-white/5 px-2 py-1 rounded-full uppercase tracking-wider">{msg.content}</span>
                   ) : (
-                    <div className={`max-w-[90%] rounded-lg px-3 py-2 text-sm ${msg.isAi ? 'bg-[#a855f7]/20 border border-[#a855f7]/30' : 'bg-[#18181f] border border-white/5'}`}>
+                    <div className={`max-w-[90%] rounded-lg px-3 py-2 text-sm ${(msg.isAi || msg.user_id === 'ai') ? 'bg-[#a855f7]/10 border border-[#a855f7]/20' : 'bg-[#18181f] border border-white/5'}`}>
                       <div className="flex items-center gap-1.5 mb-1">
-                        {msg.isAi && <Bot className="h-3 w-3 text-[#a855f7]" />}
-                        <span className={`text-xs font-medium ${msg.isAi ? 'text-[#a855f7]' : 'text-gray-400'}`}>
-                          {msg.sender}
+                        {(msg.isAi || msg.user_id === 'ai') && <Bot className="h-3 w-3 text-[#a855f7]" />}
+                        <span className={`text-[11px] font-medium ${(msg.isAi || msg.user_id === 'ai') ? 'text-[#a855f7]' : 'text-gray-400'}`}>
+                          {msg.sender || (msg.user_id === currentUserId ? 'You' : msg.user_id.substring(0,6))}
                         </span>
                       </div>
-                      <p className="text-gray-200">{msg.text}</p>
+                      <p className="text-gray-200 leading-snug">{msg.content}</p>
                     </div>
                   )}
                 </div>
               ))}
             </div>
           </ScrollArea>
-          <div className="p-4 border-t border-white/5">
+          <div className="p-4 border-t border-white/5 bg-[#0e0e12]">
             <div className="relative">
               <Input
-                value={chatMessage}
-                onChange={(e) => setChatMessage(e.target.value)}
-                placeholder="Type a message..."
-                className="bg-[#18181f] border-white/10 pr-10 focus-visible:ring-[#a855f7]"
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
+                placeholder="Message... (@ai for help)"
+                className="bg-[#18181f] border-white/10 pr-10 focus-visible:ring-[#a855f7] text-sm h-9"
               />
-              <Button size="icon" variant="ghost" className="absolute right-1 top-1 h-7 w-7 text-gray-400 hover:text-white">
-                <Send className="h-4 w-4" />
+              <Button size="icon" variant="ghost" onClick={sendMessage} className="absolute right-1 top-1 h-7 w-7 text-gray-400 hover:text-white">
+                <Send className="h-3 w-3" />
               </Button>
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Mobile/Tablet View (Tabbed) */}
+      <div className="flex-1 lg:hidden flex flex-col bg-[#0e0e12]">
+        <Tabs defaultValue="code" className="flex-1 flex flex-col">
+          <TabsList className="w-full justify-start rounded-none border-b border-white/5 bg-[#111115] p-0 h-12">
+            <TabsTrigger value="task" className="flex-1 rounded-none data-[state=active]:bg-[#0e0e12] data-[state=active]:text-[#a855f7] data-[state=active]:border-b-2 data-[state=active]:border-[#a855f7]">
+              <Activity className="h-4 w-4 mr-2" /> Task
+            </TabsTrigger>
+            <TabsTrigger value="code" className="flex-1 rounded-none data-[state=active]:bg-[#0e0e12] data-[state=active]:text-[#a855f7] data-[state=active]:border-b-2 data-[state=active]:border-[#a855f7]">
+              <Code2 className="h-4 w-4 mr-2" /> Editor
+            </TabsTrigger>
+            <TabsTrigger value="chat" className="flex-1 rounded-none data-[state=active]:bg-[#0e0e12] data-[state=active]:text-[#a855f7] data-[state=active]:border-b-2 data-[state=active]:border-[#a855f7]">
+              <Users className="h-4 w-4 mr-2" /> Chat
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="task" className="flex-1 p-4 m-0 data-[state=active]:flex flex-col">
+            <h4 className="font-medium text-white mb-2">Build a Responsive Navigation Bar</h4>
+            <p className="text-sm text-gray-400 leading-relaxed">
+              Use standard HTML/CSS to build the navbar. Ensure it collapses into a hamburger menu on devices smaller than 768px.
+            </p>
+          </TabsContent>
+
+          <TabsContent value="code" className="flex-1 m-0 data-[state=active]:flex flex-col relative">
+            {typingUsers.length > 0 && (
+              <div className="absolute top-2 right-2 bg-[#a855f7] text-white text-[10px] px-2 py-1 rounded animate-pulse z-10">
+                {typingUsers.join(", ")} typing...
+              </div>
+            )}
+            <textarea
+              value={code}
+              onChange={handleCodeChange}
+              className="flex-1 w-full bg-transparent p-4 font-mono text-sm text-gray-300 resize-none outline-none focus:ring-0"
+              spellCheck="false"
+            />
+          </TabsContent>
+
+          <TabsContent value="chat" className="flex-1 m-0 data-[state=active]:flex flex-col bg-[#111115]">
+            <ScrollArea className="flex-1 p-4">
+              <div className="space-y-4">
+                {messages.map((msg) => (
+                  <div key={msg.id} className={`flex flex-col ${msg.user_id === 'system' ? 'items-center' : 'items-start'}`}>
+                    {msg.user_id === 'system' ? (
+                      <span className="text-[10px] text-gray-500 bg-white/5 px-2 py-1 rounded-full uppercase tracking-wider">{msg.content}</span>
+                    ) : (
+                      <div className={`max-w-[90%] rounded-lg px-3 py-2 text-sm ${(msg.isAi || msg.user_id === 'ai') ? 'bg-[#a855f7]/10 border border-[#a855f7]/20' : 'bg-[#18181f] border border-white/5'}`}>
+                        <div className="flex items-center gap-1.5 mb-1">
+                          {(msg.isAi || msg.user_id === 'ai') && <Bot className="h-3 w-3 text-[#a855f7]" />}
+                          <span className={`text-[11px] font-medium ${(msg.isAi || msg.user_id === 'ai') ? 'text-[#a855f7]' : 'text-gray-400'}`}>
+                            {msg.sender || (msg.user_id === currentUserId ? 'You' : msg.user_id.substring(0,6))}
+                          </span>
+                        </div>
+                        <p className="text-gray-200 leading-snug">{msg.content}</p>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </ScrollArea>
+            <div className="p-4 border-t border-white/5 bg-[#0e0e12]">
+              <div className="relative">
+                <Input
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
+                  placeholder="Message... (@ai for help)"
+                  className="bg-[#18181f] border-white/10 pr-10 focus-visible:ring-[#a855f7] text-sm h-9"
+                />
+                <Button size="icon" variant="ghost" onClick={sendMessage} className="absolute right-1 top-1 h-7 w-7 text-gray-400 hover:text-white">
+                  <Send className="h-3 w-3" />
+                </Button>
+              </div>
+            </div>
+          </TabsContent>
+        </Tabs>
       </div>
     </div>
   )
