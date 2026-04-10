@@ -202,11 +202,11 @@ export function VideoPlayer({ url, title, lessonId, onVideoEnd }: VideoPlayerPro
 
   return (
       <div
-          className="relative h-full w-full bg-black overflow-hidden shadow-xl group select-none"
+          className="relative w-full h-full bg-black overflow-hidden shadow-xl group select-none"
           onContextMenu={(e) => e.preventDefault()}
       >
         {isPlaying ? (
-            <div className="h-full w-full relative">
+            <div className="absolute inset-0 w-full h-full">
               {isEmbedLink ? (
                   isBunny ? (
                       // =========================
