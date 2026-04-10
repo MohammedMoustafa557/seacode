@@ -201,7 +201,7 @@ export function ClassroomLayout({
   const [activeModule, setActiveModule] = useState<Module | null>(null);
   const [loading, setLoading] = useState(true);
   const [isEnrolled, setIsEnrolled] = useState(false);
-  const [activeTab, setActiveTab] = useState("tasks");
+  const [activeTab, setActiveTab] = useState("lesson");
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [completedLessons, setCompletedLessons] = useState<Set<string>>(
@@ -505,7 +505,7 @@ export function ClassroomLayout({
       const nextHasQuiz = nextLesson.has_quiz || (nextLesson.quiz_questions && nextLesson.quiz_questions[0]?.count > 0);
 
       if (nextLesson.has_assignment || nextHasQuiz) {
-        setActiveTab("tasks");
+        setActiveTab("lesson");
         toast({
           title: "Activity Required",
           description: "This lesson has tasks to complete.",
@@ -516,7 +516,7 @@ export function ClassroomLayout({
           description: "Good luck on your final exam!",
         });
       } else {
-        setActiveTab("overview");
+        setActiveTab("lesson");
         toast({
           title: "Next Lesson",
           description: `Starting: ${nextLesson.title}`,
@@ -576,9 +576,9 @@ export function ClassroomLayout({
     const lessonHasQuiz = lesson.has_quiz || (lesson.quiz_questions && lesson.quiz_questions[0]?.count > 0);
 
     if (lesson.has_assignment || lessonHasQuiz) {
-      setActiveTab("tasks");
+      setActiveTab("lesson");
     } else {
-      setActiveTab("overview");
+      setActiveTab("lesson");
     }
   };
 
@@ -662,14 +662,11 @@ export function ClassroomLayout({
   return (
     <div className="flex h-screen flex-col bg-background text-foreground font-sans overflow-hidden">
       {/* Top Header */}
-      <header className="flex h-16 items-center justify-between px-4 lg:px-6 bg-card border-b border-border shrink-0 z-20">
+      <header className="flex h-16 items-center justify-between px-4 lg:px-6 bg-card shrink-0 z-20 border-b border-white/5">
         <div className="flex items-center gap-6">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-primary rounded-xl flex items-center justify-center font-bold text-primary-foreground">
-              S
-            </div>
-            <span className="font-bold text-foreground hidden sm:block tracking-tight">Sea Code Academy</span>
-          </div>
+          <Link href="/dashboard" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
+            <span className="font-bold text-foreground text-lg tracking-tight">Sea Code Academy</span>
+          </Link>
           <Link href="/dashboard" className="hidden sm:flex items-center text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
             <ChevronLeft className="w-4 h-4 mr-1" /> Course Overview
           </Link>
@@ -688,18 +685,18 @@ export function ClassroomLayout({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 lg:gap-4 border-l border-border pl-4 lg:pl-6">
+          <div className="flex items-center gap-2 lg:gap-4 border-l border-white/5 pl-4 lg:pl-6">
             <button className="text-muted-foreground hover:text-foreground transition-colors hidden sm:block">
               <GraduationCap className="w-5 h-5" />
             </button>
             <button className="text-muted-foreground hover:text-foreground transition-colors relative">
               <Bell className="w-5 h-5" />
             </button>
-            <div className="w-8 h-8 bg-primary/20 rounded-full flex items-center justify-center border border-border overflow-hidden">
+            <div className="w-8 h-8 bg-purple-900/20 rounded-full flex items-center justify-center ring-1 ring-white/10 overflow-hidden">
                {(user as any)?.user_metadata?.avatar_url ? (
                    <img src={(user as any).user_metadata.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
                ) : (
-                   <User className="w-4 h-4 text-foreground" />
+                   <User className="w-4 h-4 text-purple-500" />
                )}
             </div>
           </div>
@@ -707,10 +704,10 @@ export function ClassroomLayout({
       </header>
 
       {/* Main Layout 2-Column */}
-      <div className="flex flex-col lg:flex-row flex-1 overflow-hidden relative">
+      <div className="flex flex-col lg:flex-row flex-1 overflow-y-auto lg:overflow-hidden relative">
 
         {/* Left Content Area (Main Viewer) */}
-        <div className="flex-1 flex flex-col h-auto lg:h-full bg-background overflow-y-auto overflow-x-hidden relative transition-all duration-300">
+        <div className="flex-1 flex flex-col h-auto lg:h-full bg-background lg:overflow-y-auto overflow-x-hidden relative transition-all duration-300">
 
           {/* Active Lesson Header & Focus Toggle */}
           <div className="px-6 lg:px-10 pt-6 pb-4 flex items-start justify-between shrink-0">
@@ -734,10 +731,10 @@ export function ClassroomLayout({
 
             <div className="flex items-center gap-2">
                 <Button
-                    variant="outline"
+                    variant="ghost"
                     size="sm"
                     onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-                    className="hidden lg:flex items-center gap-2 text-muted-foreground hover:text-foreground border-border bg-card shadow-sm rounded-xl"
+                    className="hidden lg:flex items-center gap-2 text-muted-foreground hover:text-foreground hover:bg-muted/50 rounded-full"
                 >
                     {isSidebarOpen ? (
                         <><Maximize2 className="w-4 h-4" /> <span className="hidden xl:inline">Focus Mode</span></>
@@ -748,150 +745,150 @@ export function ClassroomLayout({
             </div>
           </div>
 
+          {/* Main Viewer Tabs */}
+          <div className="px-4 lg:px-10 pb-4">
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+              <TabsList className="bg-transparent h-auto p-0 flex gap-6 overflow-x-auto no-scrollbar border-b border-white/5">
+                <TabsTrigger value="lesson" className="text-sm font-semibold text-muted-foreground data-[state=active]:text-foreground data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-purple-500 rounded-none pb-3 px-2 shadow-none whitespace-nowrap">
+                  Lesson Material
+                </TabsTrigger>
+                <TabsTrigger value="workspace" className="text-sm font-semibold text-muted-foreground data-[state=active]:text-foreground data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-purple-500 rounded-none pb-3 px-2 shadow-none whitespace-nowrap">
+                  Workspace
+                </TabsTrigger>
+                <TabsTrigger value="ai-grader" className="text-sm font-semibold text-muted-foreground data-[state=active]:text-foreground data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-purple-500 rounded-none pb-3 px-2 shadow-none whitespace-nowrap">
+                  AI Tutor
+                </TabsTrigger>
+                <TabsTrigger value="resources" className="text-sm font-semibold text-muted-foreground data-[state=active]:text-foreground data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-purple-500 rounded-none pb-3 px-2 shadow-none whitespace-nowrap">
+                  Resources
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </div>
+
           {/* Media/Content Container */}
-          <div className="px-4 lg:px-10 flex-1 overflow-hidden flex flex-col pb-6">
-            <div className={`w-full ${activeLesson?.type === 'video' ? 'aspect-video' : 'flex-1'} bg-card rounded-2xl overflow-hidden shadow-sm border border-border shrink-0 flex items-center justify-center relative`}>
-               {activeLesson?.type === "video" ? (
-                  <VideoPlayer
-                      url={activeLesson?.content_url || undefined}
-                      title={activeLesson?.title}
-                      onVideoEnd={goToNextLesson}
-                  />
-               ) : activeLesson?.type === "final_exam" ? (
-                  <div className="w-full h-full overflow-auto bg-background p-6 lg:p-12">
-                     <FinalExam courseId={courseId} onPassed={handleExamPassed} />
-                     <NavigationButtons />
-                  </div>
-               ) : activeLesson?.type === "quiz" ? (
-                  <div className="w-full h-full overflow-auto bg-background p-6 lg:p-12 flex flex-col items-center justify-center">
-                     <div className="w-full max-w-3xl">
-                         <TasksQuiz lessonId={activeLesson.id} courseId={courseId} />
-                     </div>
-                  </div>
-               ) : activeLesson?.type === "assignment" ? (
-                  <div className="w-full h-full overflow-auto bg-background p-6 lg:p-12 flex flex-col items-center justify-start">
-                      <div className="w-full max-w-3xl">
-                          <div className="mb-8 p-6 bg-muted/50 border border-border rounded-xl">
-                              <h3 className="font-semibold mb-3 flex items-center gap-2 text-foreground">
-                                <FileText className="w-5 h-5 text-muted-foreground" /> Instructions
-                              </h3>
-                              <div className="text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed">
-                                {activeLesson.assignment_description || "No instructions provided."}
-                              </div>
-                          </div>
-                          <AssignmentSubmission courseId={courseId} lessonId={activeLesson.id} lessonTitle={activeLesson.title} assignmentDescription={activeLesson.assignment_description} />
-                      </div>
-                  </div>
-               ) : activeLesson?.type === "article" ? (
-                  <div className="w-full h-full overflow-auto bg-background p-6 lg:p-12">
-                       <div className="prose prose-invert max-w-4xl mx-auto">
-                           {activeLesson.pdf_url && (
-                              <iframe src={activeLesson.pdf_url} className="w-full h-[60vh] border-0 mb-8 rounded-xl shadow-sm ring-1 ring-border" title="PDF" />
-                           )}
-                           {activeLesson.content_url && (
-                               <ReactMarkdown>{activeLesson.content_url}</ReactMarkdown>
-                           )}
-                           <div ref={articleEndRef} className="h-4 w-full" aria-hidden="true" />
+          <div className="px-4 lg:px-10 flex-1 lg:overflow-hidden flex flex-col pb-6 min-h-[500px]">
+            <div className={`w-full h-full min-h-[400px] bg-card rounded-2xl overflow-hidden shrink-0 flex items-center justify-center relative ring-1 ring-white/5`}>
+               {activeTab === "lesson" && (
+                 <>
+                   {activeLesson?.type === "video" ? (
+                      <div className="w-full h-full flex flex-col">
+                        <div className="w-full aspect-video bg-black shrink-0 flex items-center justify-center">
+                          <VideoPlayer
+                              url={activeLesson?.content_url || undefined}
+                              title={activeLesson?.title}
+                              onVideoEnd={goToNextLesson}
+                          />
+                        </div>
+                        <div className="flex-1 bg-background p-6 overflow-auto">
                            <NavigationButtons />
-                       </div>
-                  </div>
-               ) : null}
+                        </div>
+                      </div>
+                   ) : activeLesson?.type === "final_exam" ? (
+                      <div className="w-full h-full overflow-auto bg-background p-6 lg:p-12">
+                         <FinalExam courseId={courseId} onPassed={handleExamPassed} />
+                         <NavigationButtons />
+                      </div>
+                   ) : activeLesson?.type === "quiz" ? (
+                      <div className="w-full h-full overflow-auto bg-background p-6 lg:p-12 flex flex-col items-center justify-center">
+                         <div className="w-full max-w-3xl">
+                             <TasksQuiz lessonId={activeLesson.id} courseId={courseId} />
+                         </div>
+                      </div>
+                   ) : activeLesson?.type === "assignment" ? (
+                      <div className="w-full h-full overflow-auto bg-background p-6 lg:p-12 flex flex-col items-center justify-start">
+                          <div className="w-full max-w-3xl">
+                              <div className="mb-8 p-6 bg-[#111] rounded-xl ring-1 ring-white/5">
+                                  <h3 className="font-semibold mb-3 flex items-center gap-2 text-foreground">
+                                    <FileText className="w-5 h-5 text-purple-500" /> Instructions
+                                  </h3>
+                                  <div className="text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed">
+                                    {activeLesson.assignment_description || "No instructions provided."}
+                                  </div>
+                              </div>
+                              <AssignmentSubmission courseId={courseId} lessonId={activeLesson.id} lessonTitle={activeLesson.title} assignmentDescription={activeLesson.assignment_description} />
+                          </div>
+                      </div>
+                   ) : activeLesson?.type === "article" ? (
+                      <div className="w-full h-full overflow-auto bg-background p-6 lg:p-12">
+                           <div className="prose prose-invert max-w-4xl mx-auto">
+                               {activeLesson.pdf_url && (
+                                  <iframe src={activeLesson.pdf_url} className="w-full h-[60vh] border-0 mb-8 rounded-xl shadow-sm ring-1 ring-border" title="PDF" />
+                                )}
+                               {activeLesson.content_url && (
+                                   <ReactMarkdown>{activeLesson.content_url}</ReactMarkdown>
+                               )}
+                               <div ref={articleEndRef} className="h-4 w-full" aria-hidden="true" />
+                               <NavigationButtons />
+                           </div>
+                      </div>
+                   ) : null}
+                 </>
+               )}
+
+               {activeTab === "workspace" && (
+                 <div className="w-full h-full">
+                   <CodeWorkspace code={workspaceCode} setCode={setWorkspaceCode} selectedLanguage={selectedWorkspaceLanguage} onLanguageChange={handleWorkspaceLanguageChange} supportedLanguages={supportedLanguages} onTerminalChange={setTerminalOutput} />
+                 </div>
+               )}
+
+               {activeTab === "ai-grader" && (
+                 <div className="w-full h-full">
+                   <ClassroomAI terminalOutput={terminalOutput} language={selectedWorkspaceLanguage.language} challengeGoal={activeLesson?.title} />
+                 </div>
+               )}
+
+               {activeTab === "resources" && (
+                 <div className="w-full h-full overflow-auto bg-background p-6 lg:p-12">
+                   <div className="max-w-3xl mx-auto space-y-6">
+                       <h3 className="font-bold text-lg text-foreground flex items-center gap-2">
+                          <FolderOpen className="w-5 h-5 text-muted-foreground" /> Available Downloads
+                       </h3>
+                       {activeLesson?.pdf_url ? (
+                           <a href={activeLesson.pdf_url} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between p-4 bg-[#111] rounded-xl hover:bg-[#222] transition-colors ring-1 ring-white/5">
+                               <div className="flex items-center gap-4">
+                                   <div className="w-10 h-10 bg-purple-900/20 rounded-lg flex items-center justify-center">
+                                      <FileText className="w-5 h-5 text-purple-500" />
+                                   </div>
+                                   <div>
+                                     <span className="block font-semibold text-foreground">Lesson Slide Deck (PDF)</span>
+                                     <span className="text-sm text-muted-foreground">Download the presentation slides</span>
+                                   </div>
+                               </div>
+                               <ArrowRight className="w-5 h-5 text-muted-foreground" />
+                           </a>
+                       ) : (
+                           <div className="text-muted-foreground py-8 p-6 bg-[#111] rounded-xl ring-1 ring-white/5 text-center">
+                             No specific resources attached to this lesson.
+                           </div>
+                       )}
+                   </div>
+                 </div>
+               )}
             </div>
-            {/* If video, we still need nav buttons below it */}
-            {activeLesson?.type === 'video' && <NavigationButtons />}
           </div>
         </div>
 
-        {/* Right Sidebar (Tabs & Curriculum) */}
+        {/* Right Sidebar (Curriculum) */}
         <div className={`
-            ${isSidebarOpen ? 'w-full lg:w-[400px] xl:w-[480px] lg:border-l' : 'w-0 lg:border-l-0 overflow-hidden'}
-            bg-card border-border flex flex-col shrink-0 z-10 transition-all duration-300 shadow-[0_-4px_24px_-10px_rgba(0,0,0,0.05)] lg:shadow-[-4px_0_24px_-10px_rgba(0,0,0,0.05)]
-            h-auto lg:h-full border-t lg:border-t-0
+            ${isSidebarOpen ? 'w-full lg:w-[400px] xl:w-[480px] lg:border-l lg:border-white/5 h-auto min-h-[500px]' : 'w-0 h-0 lg:h-full lg:border-l-0 overflow-hidden'}
+            bg-[#111] flex flex-col shrink-0 z-10 transition-all duration-300
+            lg:h-full border-t border-white/5 lg:border-t-0
         `}>
-            {/* Top Interactive Tabs inside Sidebar */}
-            <div className="flex flex-col border-b border-border bg-background/50">
-               <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col w-full">
-                  <div className="flex items-center justify-between border-b border-border px-2 pt-2">
-                      <TabsList className="bg-transparent h-auto p-0 flex gap-4 overflow-x-auto no-scrollbar">
-                        <TabsTrigger value="tasks" className="text-sm font-semibold text-muted-foreground data-[state=active]:text-foreground data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none pb-3 px-2 shadow-none whitespace-nowrap">
-                          Tasks
-                          {(currentLessonHasQuiz || activeLesson?.has_assignment) && (
-                              <span className="ml-1.5 w-1.5 h-1.5 rounded-full bg-primary inline-block mb-0.5" />
-                          )}
-                        </TabsTrigger>
-                        <TabsTrigger value="workspace" className="text-sm font-semibold text-muted-foreground data-[state=active]:text-foreground data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none pb-3 px-2 shadow-none whitespace-nowrap">
-                          Workspace
-                        </TabsTrigger>
-                        <TabsTrigger value="ai-grader" className="text-sm font-semibold text-muted-foreground data-[state=active]:text-foreground data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none pb-3 px-2 shadow-none whitespace-nowrap">
-                          AI Tutor
-                        </TabsTrigger>
-                        <TabsTrigger value="resources" className="text-sm font-semibold text-muted-foreground data-[state=active]:text-foreground data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none pb-3 px-2 shadow-none whitespace-nowrap">
-                          Resources
-                        </TabsTrigger>
-                      </TabsList>
-                  </div>
-
-                  <div className="h-[300px] overflow-hidden bg-background">
-                      <TabsContent value="tasks" className="m-0 h-full">
-                          <ScrollArea className="h-full p-4">
-                            {currentLessonHasQuiz ? (
-                                <TasksQuiz lessonId={activeLesson?.id || ''} courseId={courseId} />
-                            ) : activeLesson?.has_assignment ? (
-                                <AssignmentSubmission courseId={courseId} lessonId={activeLesson?.id || ''} lessonTitle={activeLesson?.title || ''} assignmentDescription={activeLesson?.assignment_description} />
-                            ) : (
-                                <div className="text-muted-foreground text-sm text-center py-10 flex flex-col items-center gap-3">
-                                    <ListChecks className="w-8 h-8 opacity-20" />
-                                    No tasks for this lesson.
-                                </div>
-                            )}
-                          </ScrollArea>
-                      </TabsContent>
-
-                      <TabsContent value="workspace" className="m-0 h-full border-t border-border">
-                         <CodeWorkspace code={workspaceCode} setCode={setWorkspaceCode} selectedLanguage={selectedWorkspaceLanguage} onLanguageChange={handleWorkspaceLanguageChange} supportedLanguages={supportedLanguages} onTerminalChange={setTerminalOutput} />
-                      </TabsContent>
-
-                      <TabsContent value="ai-grader" className="m-0 h-full border-t border-border">
-                         <ClassroomAI terminalOutput={terminalOutput} language={selectedWorkspaceLanguage.language} challengeGoal={activeLesson?.title} />
-                      </TabsContent>
-
-                      <TabsContent value="resources" className="m-0 h-full p-6">
-                         <div className="space-y-4">
-                             <h3 className="font-bold text-sm text-foreground mb-4 flex items-center gap-2">
-                                <FolderOpen className="w-4 h-4 text-muted-foreground" /> Available Downloads
-                             </h3>
-                             {activeLesson?.pdf_url ? (
-                                 <a href={activeLesson.pdf_url} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between p-3 bg-muted rounded-xl hover:bg-muted/80 transition-colors border border-border">
-                                     <div className="flex items-center gap-3">
-                                         <FileText className="w-5 h-5 text-primary" />
-                                         <span className="text-sm font-medium text-foreground">Lesson Slide Deck (PDF)</span>
-                                     </div>
-                                     <ArrowRight className="w-4 h-4 text-muted-foreground" />
-                                 </a>
-                             ) : (
-                                 <div className="text-sm text-muted-foreground text-center py-8">No specific resources attached to this lesson.</div>
-                             )}
-                         </div>
-                      </TabsContent>
-                  </div>
-               </Tabs>
-            </div>
-
-            {/* Bottom half: Curriculum Playlist */}
-            <div className="flex-1 flex flex-col min-h-0 bg-card border-t border-border">
-                <div className="p-4 border-b border-border bg-background flex items-center justify-between">
-                    <h3 className="font-bold text-sm text-foreground flex items-center gap-2">
-                        <ListChecks className="w-4 h-4 text-primary" /> Course Playlist
+            {/* Curriculum Playlist */}
+            <div className="flex-1 flex flex-col min-h-0 bg-[#111]">
+                <div className="p-5 border-b border-white/5 bg-[#0a0a0a] flex items-center justify-between">
+                    <h3 className="font-bold text-base text-foreground flex items-center gap-2">
+                        <ListChecks className="w-5 h-5 text-purple-500" /> Course Curriculum
                     </h3>
                 </div>
 
-                <ScrollArea className="flex-1 px-3 py-3">
+                <ScrollArea className="flex-1 px-3 py-3 pb-24">
                     <div className="space-y-4">
                        {course.modules.map((module, mIndex) => {
                            return (
-                           <div key={module.id} className="rounded-xl overflow-hidden bg-background border border-border shadow-sm">
-                               <div className="px-4 py-3 flex items-center gap-3 bg-muted/30 border-b border-border">
-                                   <div className="w-6 h-6 rounded-md bg-card border border-border text-foreground flex items-center justify-center font-bold text-xs shrink-0 shadow-sm">
+                           <div key={module.id} className="rounded-xl overflow-hidden bg-card shadow-sm ring-1 ring-white/5">
+                               <div className="px-4 py-3 flex items-center gap-3 bg-[#111] border-b border-white/5">
+                                   <div className="w-6 h-6 rounded-md bg-[#222] ring-1 ring-white/10 text-foreground flex items-center justify-center font-bold text-xs shrink-0 shadow-sm">
                                        {mIndex + 1}
                                    </div>
                                    <h3 className="font-bold text-foreground tracking-wide text-xs">{module.title}</h3>
@@ -906,15 +903,15 @@ export function ClassroomLayout({
                                        <div
                                           key={lesson.id}
                                           onClick={() => handleLessonChange(lesson, module)}
-                                          className={`relative px-4 py-2.5 flex items-center gap-3 cursor-pointer transition-colors ${isActive ? 'bg-primary/5 hover:bg-primary/10' : 'hover:bg-muted/50'}`}
+                                          className={`relative px-4 py-2.5 flex items-center gap-3 cursor-pointer transition-colors ${isActive ? 'bg-purple-900/20 hover:bg-purple-900/30' : 'hover:bg-white/5'}`}
                                        >
                                            {isActive && (
-                                               <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-primary" />
+                                               <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-purple-500" />
                                            )}
 
                                            <div className="shrink-0 w-4 flex justify-center">
                                               {isActive ? (
-                                                  <PlayCircle className="w-4 h-4 text-primary" />
+                                                  <PlayCircle className="w-4 h-4 text-purple-500" />
                                               ) : isCompleted ? (
                                                   <CheckCircle2 className="w-4 h-4 text-green-500" />
                                               ) : (
@@ -923,7 +920,7 @@ export function ClassroomLayout({
                                            </div>
 
                                            <div className="flex-1 min-w-0">
-                                               <p className={`text-xs font-medium truncate ${isActive ? 'text-primary font-bold' : isCompleted ? 'text-muted-foreground line-through decoration-muted-foreground/40' : 'text-foreground'}`}>
+                                               <p className={`text-xs font-medium truncate ${isActive ? 'text-purple-400 font-bold' : isCompleted ? 'text-muted-foreground line-through decoration-muted-foreground/40' : 'text-foreground'}`}>
                                                    {lesson.title}
                                                </p>
                                            </div>
@@ -943,12 +940,12 @@ export function ClassroomLayout({
       </div>
 
       {/* Floating Action Button: Live Chat */}
-      <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-4">
+      <div className="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-4 lg:bottom-10 lg:right-10">
          {isChatOpen && (
-             <div className="w-[350px] h-[500px] bg-card border border-border shadow-2xl rounded-2xl overflow-hidden flex flex-col animate-in slide-in-from-bottom-5 fade-in duration-200">
-                 <div className="flex items-center justify-between p-4 border-b border-border bg-background">
+             <div className="w-[350px] h-[500px] bg-card ring-1 ring-white/10 shadow-2xl rounded-2xl overflow-hidden flex flex-col animate-in slide-in-from-bottom-5 fade-in duration-200">
+                 <div className="flex items-center justify-between p-4 border-b border-white/5 bg-background">
                      <h3 className="font-bold text-sm text-foreground flex items-center gap-2">
-                        <MessageSquare className="w-4 h-4 text-primary" /> Live Class Chat
+                        <MessageSquare className="w-4 h-4 text-purple-500" /> Live Class Chat
                      </h3>
                      <Button variant="ghost" size="icon" className="h-6 w-6 rounded-full text-muted-foreground hover:text-foreground" onClick={() => setIsChatOpen(false)}>
                          <X className="w-4 h-4" />
@@ -962,7 +959,7 @@ export function ClassroomLayout({
 
          <Button
             onClick={() => setIsChatOpen(!isChatOpen)}
-            className={`h-14 w-14 rounded-full shadow-xl transition-transform hover:scale-105 flex items-center justify-center ${isChatOpen ? 'bg-muted text-foreground hover:bg-muted/80' : 'bg-primary text-primary-foreground hover:bg-primary/90'}`}
+            className={`h-14 w-14 rounded-full shadow-xl transition-transform hover:scale-105 flex items-center justify-center ${isChatOpen ? 'bg-[#222] text-foreground hover:bg-[#333]' : 'bg-purple-600 text-white hover:bg-purple-700'}`}
          >
              {isChatOpen ? <X className="w-6 h-6" /> : <MessageSquare className="w-6 h-6" />}
          </Button>
