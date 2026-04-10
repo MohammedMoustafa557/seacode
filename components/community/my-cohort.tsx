@@ -41,7 +41,7 @@ export function MyCohort() {
                   <div className="relative">
                     <Avatar>
                       <AvatarImage
-                        src={`/.jpg?key=jkxmn&height=40&width=40&query=${member.name} avatar`}
+                        src={`https://ui-avatars.com/api/?name=${encodeURIComponent(member.name)}&background=random`}
                       />
                       <AvatarFallback>{member.avatar}</AvatarFallback>
                     </Avatar>
