@@ -765,17 +765,17 @@ export function ClassroomLayout({
                            />
                          </div>
                      ) : activeLesson?.type === "final_exam" ? (
-                        <div className="w-full h-64 overflow-auto bg-[#0a0a0a] p-6 lg:p-12 border-b border-white/5 shrink-0">
+                        <div className="w-full flex-1 overflow-auto bg-[#0a0a0a] p-6 lg:p-12 border-b border-white/5">
                            <FinalExam courseId={courseId} onPassed={handleExamPassed} />
                         </div>
                      ) : activeLesson?.type === "quiz" ? (
-                        <div className="w-full h-64 overflow-auto bg-[#0a0a0a] p-6 lg:p-12 flex flex-col items-center justify-center border-b border-white/5 shrink-0">
+                        <div className="w-full flex-1 overflow-auto bg-[#0a0a0a] p-6 lg:p-12 flex flex-col items-center justify-start border-b border-white/5">
                            <div className="w-full max-w-3xl">
                                <TasksQuiz lessonId={activeLesson.id} courseId={courseId} />
                            </div>
                         </div>
                      ) : activeLesson?.type === "assignment" ? (
-                        <div className="w-full h-64 overflow-auto bg-[#0a0a0a] p-6 lg:p-12 flex flex-col items-center justify-start border-b border-white/5 shrink-0">
+                        <div className="w-full flex-1 overflow-auto bg-[#0a0a0a] p-6 lg:p-12 flex flex-col items-center justify-start border-b border-white/5">
                             <div className="w-full max-w-3xl">
                                 <div className="mb-4 p-6 bg-[#111] rounded-xl ring-1 ring-white/5">
                                     <h3 className="font-semibold mb-3 flex items-center gap-2 text-foreground">
@@ -789,8 +789,8 @@ export function ClassroomLayout({
                             </div>
                         </div>
                      ) : activeLesson?.type === "article" ? (
-                        <div className="w-full h-64 overflow-auto bg-[#0a0a0a] p-6 lg:p-12 border-b border-white/5 shrink-0">
-                             <div className="prose prose-invert max-w-4xl mx-auto">
+                        <div className="w-full flex-1 overflow-auto bg-[#0a0a0a] p-6 lg:p-12 border-b border-white/5">
+                             <div className="prose prose-invert max-w-full w-full mx-auto">
                                  {activeLesson.pdf_url && (
                                     <iframe src={activeLesson.pdf_url} className="w-full h-[30vh] border-0 mb-8 rounded-xl shadow-sm ring-1 ring-border" title="PDF" />
                                   )}
