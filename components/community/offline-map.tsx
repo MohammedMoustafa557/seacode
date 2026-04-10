@@ -5,7 +5,7 @@ import { MapPin, Calendar, Users, Clock, QrCode, LogIn, CheckCircle2 } from "luc
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { QRCodeSVG } from "qrcode.react"
 import { toast } from "sonner"
 import { createClient } from "@/utils/supabase/client"
@@ -113,6 +113,11 @@ export function OfflineMap() {
     init()
   }, [])
 
+  const isValidUUID = (uuid: string) => {
+    const regex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    return regex.test(uuid);
+  };
+
   const handleJoin = async (meetupId: string, e: React.MouseEvent) => {
     e.stopPropagation()
     if (!userId) {
@@ -121,20 +126,23 @@ export function OfflineMap() {
     }
 
     try {
-      const { error } = await supabase
-        .from('meetup_attendees')
-        .insert({
-          meetup_id: meetupId,
-          user_id: userId,
-          status: 'joined'
-        })
+      if (isValidUUID(meetupId)) {
+        const { error } = await supabase
+          .from('meetup_attendees')
+          .insert({
+            meetup_id: meetupId,
+            user_id: userId,
+            status: 'joined'
+          })
 
-      // If error is unique constraint, they already joined, otherwise throw
-      if (error && error.code !== '23505') throw error
+        // If error is unique constraint, they already joined, otherwise throw
+        if (error && error.code !== '23505') throw error
+      }
 
       setJoinedMeetups(prev => ({ ...prev, [meetupId]: true }))
-      toast.success("Successfully joined the meetup!")
+      toast.success(isValidUUID(meetupId) ? "Successfully joined the meetup!" : "Successfully joined the meetup! (Mock)")
     } catch (err) {
+      console.error('Join error:', err)
       // For mock logic fallback
       setJoinedMeetups(prev => ({ ...prev, [meetupId]: true }))
       toast.success("Successfully joined the meetup! (Mock)")
@@ -148,29 +156,37 @@ export function OfflineMap() {
     }
 
     try {
-      // 1. Update status to checked_in
-      await supabase
-        .from('meetup_attendees')
-        .upsert({
-          meetup_id: selectedMeetup.id,
-          user_id: userId,
-          status: 'checked_in',
-          xp_awarded: true
-        }, { onConflict: 'meetup_id, user_id' })
-
-      // 2. Call RPC to increment XP (Guard against double-awarding)
       const isAlreadyAwarded = xpAwardedMeetups[selectedMeetup.id]
-      if (!isAlreadyAwarded) {
-        await supabase.rpc('increment_user_xp', {
-          user_id_param: userId,
-          xp_amount: 100
-        })
-        setXpAwardedMeetups(prev => ({ ...prev, [selectedMeetup.id]: true }))
+
+      if (isValidUUID(selectedMeetup.id)) {
+        // 1. Update status to checked_in
+        await supabase
+          .from('meetup_attendees')
+          .upsert({
+            meetup_id: selectedMeetup.id,
+            user_id: userId,
+            status: 'checked_in',
+            xp_awarded: true
+          }, { onConflict: 'meetup_id, user_id' })
+
+        // 2. Call RPC to increment XP (Guard against double-awarding)
+        if (!isAlreadyAwarded) {
+          await supabase.rpc('increment_user_xp', {
+            user_id_param: userId,
+            xp_amount: 100
+          })
+          setXpAwardedMeetups(prev => ({ ...prev, [selectedMeetup.id]: true }))
+        }
+      } else {
+        // Mock fallback for non-UUIDs
+        if (!isAlreadyAwarded) {
+          setXpAwardedMeetups(prev => ({ ...prev, [selectedMeetup.id]: true }))
+        }
       }
 
       triggerSuccess(isAlreadyAwarded)
     } catch (err) {
-      console.error(err)
+      console.error('CheckIn error:', err)
       triggerSuccess() // Fallback for mock mode
     }
   }
@@ -332,6 +348,9 @@ export function OfflineMap() {
         <DialogContent className="bg-[#0e0e12] border-white/5 sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="text-center text-foreground font-semibold text-white">Check In to Event</DialogTitle>
+            <DialogDescription className="sr-only">
+              Scan this QR code to check in to the meetup.
+            </DialogDescription>
           </DialogHeader>
           {selectedMeetup && (
             <div className="space-y-6 py-4">
