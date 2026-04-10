@@ -641,7 +641,7 @@ export function ClassroomLayout({
 
   if (authLoading || loading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-[#0a0a0a]">
+      <div className="flex h-screen items-center justify-center bg-gray-50 dark:bg-[#0a0a0a]">
         <Loader2 className="h-8 w-8 animate-spin text-purple-500" />
       </div>
     );
@@ -649,8 +649,8 @@ export function ClassroomLayout({
 
   if (!isEnrolled || !course) {
     return (
-      <div className="flex h-screen flex-col lg:flex-row items-center justify-center bg-[#0a0a0a] p-4 text-foreground">
-        <Card className="w-full max-w-md text-center border-destructive/20 bg-[#111] border-none text-foreground">
+      <div className="flex h-screen flex-col lg:flex-row items-center justify-center bg-gray-50 dark:bg-[#0a0a0a] p-4 text-foreground">
+        <Card className="w-full max-w-md text-center border-destructive/20 bg-white dark:bg-[#111] border-none text-foreground">
           <CardContent className="pt-6 space-y-4">
             <div className="mx-auto w-16 h-16 bg-red-500/10 rounded-full flex items-center justify-center mb-4">
               <Lock className="w-8 h-8 text-red-500" />
@@ -669,9 +669,9 @@ export function ClassroomLayout({
   }
 
   return (
-    <div className="flex h-screen flex-col bg-[#0a0a0a] text-foreground font-sans overflow-hidden">
+    <div className="flex h-screen flex-col bg-gray-50 dark:bg-[#0a0a0a] text-foreground font-sans overflow-hidden">
       {/* Top Header */}
-      <header className="flex h-16 items-center justify-between px-4 lg:px-6 bg-[#111] shrink-0 z-20 border-b border-white/5">
+      <header className="flex h-16 items-center justify-between px-4 lg:px-6 bg-white dark:bg-[#111] shrink-0 z-20 border-b border-gray-200 dark:border-white/5">
         <div className="flex items-center gap-6">
           <Link href="/dashboard" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
             <span className="font-bold text-foreground text-xl tracking-tight text-red-500">SeaCode</span>
@@ -696,7 +696,7 @@ export function ClassroomLayout({
             <span className="text-xs font-semibold text-muted-foreground hidden sm:block">Progress</span>
           </div>
 
-          <div className="flex items-center gap-4 border-l border-white/5 pl-4 lg:pl-6">
+          <div className="flex items-center gap-4 border-l border-gray-200 dark:border-white/5 pl-4 lg:pl-6">
             <button onClick={() => { setActiveRightPanel(activeRightPanel === 'task' ? 'curriculum' : 'task'); setIsSidebarOpen(true); }} className={`transition-colors ${activeRightPanel === 'task' ? 'text-purple-500' : 'text-muted-foreground hover:text-foreground'}`} title="Tasks">
               <Circle className="w-5 h-5" />
             </button>
@@ -724,7 +724,7 @@ export function ClassroomLayout({
       <div className="flex flex-col lg:flex-row flex-1 overflow-y-auto lg:overflow-hidden relative">
 
         {/* Left Content Area (Main Viewer) */}
-        <div className="flex-1 flex flex-col h-auto lg:h-full bg-[#0a0a0a] lg:overflow-y-auto overflow-x-hidden relative transition-all duration-300">
+        <div className="flex-1 flex flex-col h-auto lg:h-full bg-gray-50 dark:bg-[#0a0a0a] lg:overflow-y-auto overflow-x-hidden relative transition-all duration-300">
 
           {/* Active Lesson Header & Focus Toggle */}
           <div className="px-6 lg:px-10 pt-6 pb-4 flex items-start justify-between shrink-0">
@@ -753,11 +753,11 @@ export function ClassroomLayout({
 
           {/* Media/Content Container */}
           <div className="px-4 lg:px-10 flex-1 lg:overflow-hidden flex flex-col pb-6 min-h-[500px]">
-            <div className={`w-full h-full min-h-[400px] bg-[#111] rounded-2xl overflow-hidden shrink-0 flex flex-col relative ring-1 ring-white/5`}>
+            <div className={`w-full h-full min-h-[400px] bg-white dark:bg-[#111] rounded-2xl overflow-hidden shrink-0 flex flex-col relative ring-1 ring-white/5`}>
                {activeTab === "lesson" && (
                  <div className="flex flex-col h-full overflow-hidden">
                      {activeLesson?.type === "video" ? (
-                         <div className="w-full aspect-video bg-black shrink-0 flex items-center justify-center border-b border-white/5">
+                         <div className="w-full aspect-video bg-black shrink-0 flex items-center justify-center border-b border-gray-200 dark:border-white/5">
                            <VideoPlayer
                                url={activeLesson?.content_url || undefined}
                                title={activeLesson?.title}
@@ -765,19 +765,19 @@ export function ClassroomLayout({
                            />
                          </div>
                      ) : activeLesson?.type === "final_exam" ? (
-                        <div className="w-full flex-1 overflow-auto bg-[#0a0a0a] p-6 lg:p-12 border-b border-white/5">
+                        <div className="w-full flex-1 overflow-auto bg-gray-50 dark:bg-[#0a0a0a] p-6 lg:p-12 border-b border-gray-200 dark:border-white/5">
                            <FinalExam courseId={courseId} onPassed={handleExamPassed} />
                         </div>
                      ) : activeLesson?.type === "quiz" ? (
-                        <div className="w-full flex-1 overflow-auto bg-[#0a0a0a] p-6 lg:p-12 flex flex-col items-center justify-start border-b border-white/5">
+                        <div className="w-full flex-1 overflow-auto bg-gray-50 dark:bg-[#0a0a0a] p-6 lg:p-12 flex flex-col items-center justify-start border-b border-gray-200 dark:border-white/5">
                            <div className="w-full max-w-3xl">
                                <TasksQuiz lessonId={activeLesson.id} courseId={courseId} />
                            </div>
                         </div>
                      ) : activeLesson?.type === "assignment" ? (
-                        <div className="w-full flex-1 overflow-auto bg-[#0a0a0a] p-6 lg:p-12 flex flex-col items-center justify-start border-b border-white/5">
+                        <div className="w-full flex-1 overflow-auto bg-gray-50 dark:bg-[#0a0a0a] p-6 lg:p-12 flex flex-col items-center justify-start border-b border-gray-200 dark:border-white/5">
                             <div className="w-full max-w-3xl">
-                                <div className="mb-4 p-6 bg-[#111] rounded-xl ring-1 ring-white/5">
+                                <div className="mb-4 p-6 bg-white dark:bg-[#111] rounded-xl ring-1 ring-white/5">
                                     <h3 className="font-semibold mb-3 flex items-center gap-2 text-foreground">
                                       <FileText className="w-5 h-5 text-purple-500" /> Instructions
                                     </h3>
@@ -789,8 +789,8 @@ export function ClassroomLayout({
                             </div>
                         </div>
                      ) : activeLesson?.type === "article" ? (
-                        <div className="w-full flex-1 overflow-auto bg-[#0a0a0a] p-6 lg:p-12 border-b border-white/5">
-                             <div className="prose prose-invert max-w-full w-full mx-auto">
+                        <div className="w-full flex-1 overflow-auto bg-white dark:bg-[#0a0a0a] p-8 lg:p-16 border-b border-gray-200 dark:border-white/5">
+                             <div className="prose dark:prose-invert prose-lg max-w-full w-full mx-auto prose-headings:font-bold prose-headings:text-purple-600 dark:prose-headings:text-purple-400 prose-h1:text-4xl prose-h2:text-3xl prose-h3:text-2xl prose-p:leading-relaxed prose-a:text-purple-500 hover:prose-a:text-purple-400">
                                  {activeLesson.pdf_url && (
                                     <iframe src={activeLesson.pdf_url} className="w-full h-[30vh] border-0 mb-8 rounded-xl shadow-sm ring-1 ring-border" title="PDF" />
                                   )}
@@ -802,7 +802,7 @@ export function ClassroomLayout({
                         </div>
                      ) : null}
 
-                     <div className="flex-1 overflow-hidden flex flex-col bg-[#0a0a0a]">
+                     <div className="flex-1 overflow-hidden flex flex-col bg-gray-50 dark:bg-[#0a0a0a]">
 
                      </div>
                  </div>
@@ -814,15 +814,15 @@ export function ClassroomLayout({
 
         {/* Right Sidebar (Curriculum) */}
         <div className={`
-            ${isSidebarOpen ? 'w-full lg:w-[400px] xl:w-[480px] lg:border-l lg:border-white/5 h-auto min-h-[500px]' : 'w-0 h-0 lg:h-full lg:border-l-0 overflow-hidden'}
-            bg-[#111] flex flex-col shrink-0 z-10 transition-all duration-300
-            lg:h-full border-t border-white/5 lg:border-t-0
+            ${isSidebarOpen ? 'w-full lg:w-[400px] xl:w-[480px] lg:border-l lg:border-gray-200 dark:border-white/5 h-auto min-h-[500px]' : 'w-0 h-0 lg:h-full lg:border-l-0 overflow-hidden'}
+            bg-white dark:bg-[#111] flex flex-col shrink-0 z-10 transition-all duration-300
+            lg:h-full border-t border-gray-200 dark:border-white/5 lg:border-t-0
         `}>
             {/* Dynamic Right Panel Content */}
-            <div className="flex-1 flex flex-col min-h-0 bg-[#111]">
+            <div className="flex-1 flex flex-col min-h-0 bg-white dark:bg-[#111]">
                 {activeRightPanel === "curriculum" && (
                   <>
-                    <div className="p-6 pb-2 border-b border-white/5 bg-[#0a0a0a]">
+                    <div className="p-6 pb-2 border-b border-gray-200 dark:border-white/5 bg-gray-50 dark:bg-[#0a0a0a]">
                         <h3 className="font-bold text-lg text-foreground tracking-tight uppercase">
                             WEB & HTML INTRO
                         </h3>
@@ -837,8 +837,8 @@ export function ClassroomLayout({
                            const isLocked = mIndex > 0; // Lock modules after the first one for the visual requirement
 
                            return (
-                           <div key={module.id} className={`rounded-xl overflow-hidden ${isLocked ? 'bg-black/50 opacity-60' : 'bg-[#111]'} shadow-sm ring-1 ring-white/5`}>
-                               <div className="px-4 py-4 flex items-center justify-between bg-[#111] border-b border-white/5">
+                           <div key={module.id} className={`rounded-xl overflow-hidden ${isLocked ? 'bg-black/50 opacity-60' : 'bg-white dark:bg-[#111]'} shadow-sm ring-1 ring-white/5`}>
+                               <div className="px-4 py-4 flex items-center justify-between bg-white dark:bg-[#111] border-b border-gray-200 dark:border-white/5">
                                    <div className="flex items-center gap-4">
                                        <div className="w-8 h-8 rounded-full bg-[#222] ring-1 ring-white/10 text-foreground flex items-center justify-center font-bold text-sm shrink-0 shadow-sm">
                                            {mIndex + 1}
@@ -901,8 +901,8 @@ export function ClassroomLayout({
                 )}
 
                 {activeRightPanel === "task" && (
-                  <div className="flex flex-col h-full w-full bg-[#111]">
-                     <div className="p-6 pb-4 border-b border-white/5 bg-[#0a0a0a] flex items-center justify-between">
+                  <div className="flex flex-col h-full w-full bg-white dark:bg-[#111]">
+                     <div className="p-6 pb-4 border-b border-gray-200 dark:border-white/5 bg-gray-50 dark:bg-[#0a0a0a] flex items-center justify-between">
                         <h3 className="font-bold text-lg text-foreground tracking-tight uppercase">
                             LESSON TASKS
                         </h3>
@@ -926,8 +926,8 @@ export function ClassroomLayout({
                 )}
 
                 {activeRightPanel === "ai" && (
-                  <div className="flex flex-col h-full w-full bg-[#111]">
-                     <div className="p-6 pb-4 border-b border-white/5 bg-[#0a0a0a] flex items-center justify-between">
+                  <div className="flex flex-col h-full w-full bg-white dark:bg-[#111]">
+                     <div className="p-6 pb-4 border-b border-gray-200 dark:border-white/5 bg-gray-50 dark:bg-[#0a0a0a] flex items-center justify-between">
                         <h3 className="font-bold text-lg text-foreground tracking-tight uppercase flex items-center gap-2">
                             <Sparkles className="w-5 h-5 text-purple-500" /> AI TUTOR
                         </h3>
@@ -949,8 +949,8 @@ export function ClassroomLayout({
       {/* Floating Action Button: Live Chat */}
       <div className="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-4 lg:bottom-10 lg:right-10">
          {isChatOpen && (
-             <div className="w-[350px] h-[500px] bg-[#111] ring-1 ring-white/10 shadow-2xl rounded-2xl overflow-hidden flex flex-col animate-in slide-in-from-bottom-5 fade-in duration-200">
-                 <div className="flex items-center justify-between p-4 border-b border-white/5 bg-[#0a0a0a]">
+             <div className="w-[350px] h-[500px] bg-white dark:bg-[#111] ring-1 ring-white/10 shadow-2xl rounded-2xl overflow-hidden flex flex-col animate-in slide-in-from-bottom-5 fade-in duration-200">
+                 <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-white/5 bg-gray-50 dark:bg-[#0a0a0a]">
                      <h3 className="font-bold text-sm text-foreground flex items-center gap-2">
                         <MessageSquare className="w-4 h-4 text-purple-500" /> Live Class Chat
                      </h3>
@@ -958,7 +958,7 @@ export function ClassroomLayout({
                          <X className="w-4 h-4" />
                      </Button>
                  </div>
-                 <div className="flex-1 overflow-hidden bg-[#0a0a0a]">
+                 <div className="flex-1 overflow-hidden bg-gray-50 dark:bg-[#0a0a0a]">
                      <LiveChat courseId={courseId} isInstructor={!!(user && course && user.id === course.instructor_id)} />
                  </div>
              </div>
@@ -977,7 +977,7 @@ export function ClassroomLayout({
       {/* Overview Modal */}
       {isOverviewOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-[#111] border border-white/10 rounded-2xl p-8 max-w-lg w-full shadow-2xl relative animate-in fade-in zoom-in-95 duration-200">
+          <div className="bg-white dark:bg-[#111] border border-gray-200 dark:border-white/10 rounded-2xl p-8 max-w-lg w-full shadow-2xl relative animate-in fade-in zoom-in-95 duration-200">
              <Button variant="ghost" size="icon" className="absolute top-4 right-4 text-muted-foreground" onClick={() => setIsOverviewOpen(false)}>
                 <X className="w-5 h-5" />
              </Button>
@@ -986,11 +986,11 @@ export function ClassroomLayout({
                 This course covers all aspects of {course?.title}. You'll explore key concepts and practical implementations throughout the {course?.modules?.length} modules.
              </p>
              <div className="space-y-4">
-                <div className="flex justify-between p-4 bg-white/5 rounded-xl border border-white/5">
+                <div className="flex justify-between p-4 bg-white/5 rounded-xl border border-gray-200 dark:border-white/5">
                    <span className="text-muted-foreground">Instructor</span>
                    <span className="font-semibold text-foreground">John Doe</span>
                 </div>
-                <div className="flex justify-between p-4 bg-white/5 rounded-xl border border-white/5">
+                <div className="flex justify-between p-4 bg-white/5 rounded-xl border border-gray-200 dark:border-white/5">
                    <span className="text-muted-foreground">Completion</span>
                    <span className="font-semibold text-purple-400">{Math.min(progressPercentage, 100)}%</span>
                 </div>
@@ -1001,8 +1001,8 @@ export function ClassroomLayout({
 
       {/* Workspace Fullscreen Modal */}
       {isWorkspaceOpen && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-[#0a0a0a] animate-in fade-in zoom-in-95 duration-200">
-          <div className="flex items-center justify-between p-4 bg-[#111] border-b border-white/10 shrink-0">
+        <div className="fixed inset-0 z-50 flex flex-col bg-gray-50 dark:bg-[#0a0a0a] animate-in fade-in zoom-in-95 duration-200">
+          <div className="flex items-center justify-between p-4 bg-white dark:bg-[#111] border-b border-gray-200 dark:border-white/10 shrink-0">
              <div className="flex items-center gap-3">
                  <div className="w-8 h-8 rounded-lg bg-purple-500/20 flex items-center justify-center">
                      <Terminal className="w-4 h-4 text-purple-500" />
