@@ -1,11 +1,14 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { MapPin, Calendar, Users, Clock, QrCode } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { QRCodeSVG } from "qrcode.react"
+import { toast } from "sonner"
+import { createClient } from "@/utils/supabase/client"
 
 const meetups = [
   {
@@ -46,6 +49,34 @@ const meetups = [
 export function OfflineMap() {
   const [selectedMeetup, setSelectedMeetup] = useState<(typeof meetups)[0] | null>(null)
   const [showQR, setShowQR] = useState(false)
+  const [checkedInMeetups, setCheckedInMeetups] = useState<Record<number, boolean>>({})
+  const [userId, setUserId] = useState<string | null>(null)
+
+  useEffect(() => {
+    const fetchUser = async () => {
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user) {
+        setUserId(user.id)
+      }
+    }
+    fetchUser()
+  }, [])
+
+  const handleCheckIn = () => {
+    if (!selectedMeetup) return
+
+    setCheckedInMeetups((prev) => ({
+      ...prev,
+      [selectedMeetup.id]: true,
+    }))
+
+    toast.success("Check-in successful! +100 XP earned.")
+
+    setTimeout(() => {
+      setShowQR(false)
+    }, 2000)
+  }
 
   return (
     <div className="space-y-6">
@@ -115,14 +146,18 @@ export function OfflineMap() {
               </div>
               <Button
                 className="mt-3 w-full"
+                variant={checkedInMeetups[meetup.id] ? "secondary" : "default"}
+                disabled={checkedInMeetups[meetup.id]}
                 onClick={(e) => {
                   e.stopPropagation()
-                  setSelectedMeetup(meetup)
-                  setShowQR(true)
+                  if (!checkedInMeetups[meetup.id]) {
+                    setSelectedMeetup(meetup)
+                    setShowQR(true)
+                  }
                 }}
               >
                 <QrCode className="mr-2 h-4 w-4" />
-                Check In
+                {checkedInMeetups[meetup.id] ? "Checked In" : "Check In"}
               </Button>
             </CardContent>
           </Card>
@@ -131,26 +166,47 @@ export function OfflineMap() {
 
       {/* QR Code Check-in Dialog */}
       <Dialog open={showQR} onOpenChange={setShowQR}>
-        <DialogContent>
+        <DialogContent className="bg-[#0e0e12] border-white/5 sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Check In to Event</DialogTitle>
+            <DialogTitle className="text-center text-foreground font-semibold">Check In to Event</DialogTitle>
           </DialogHeader>
           {selectedMeetup && (
-            <div className="space-y-4 py-4">
+            <div className="space-y-6 py-4">
               <div className="text-center">
-                <p className="font-medium text-foreground">{selectedMeetup.title}</p>
+                <p className="font-medium text-foreground text-lg">{selectedMeetup.title}</p>
                 <p className="text-sm text-muted-foreground">{selectedMeetup.location}</p>
               </div>
-              <div className="mx-auto flex h-48 w-48 items-center justify-center rounded-lg border-2 border-dashed border-border bg-muted">
-                <div className="text-center">
-                  <QrCode className="mx-auto h-24 w-24 text-muted-foreground" />
-                  <p className="mt-2 text-xs text-muted-foreground">Scan to check in</p>
+
+              <div className="mx-auto flex flex-col items-center justify-center space-y-4">
+                <div className="flex h-56 w-56 items-center justify-center rounded-2xl bg-[#1c1c24] border border-white/5">
+                  <QRCodeSVG
+                    value={JSON.stringify({ meetup_id: selectedMeetup.id, user_id: userId || 'guest' })}
+                    size={160}
+                    bgColor="#1c1c24"
+                    fgColor="#ffffff"
+                    level="Q"
+                    className="mx-auto"
+                  />
                 </div>
+
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-xs text-muted-foreground hover:text-foreground"
+                  onClick={handleCheckIn}
+                >
+                  Simulate Scan
+                </Button>
               </div>
-              <p className="text-center text-sm text-muted-foreground">
+
+              <p className="text-center text-sm text-muted-foreground px-4">
                 Show this QR code to the event organizer to confirm your attendance and earn 100 XP!
               </p>
-              <Button className="w-full" onClick={() => setShowQR(false)}>
+
+              <Button
+                className="w-full bg-[#a855f7] hover:bg-[#9333ea] text-white font-medium"
+                onClick={handleCheckIn}
+              >
                 Done
               </Button>
             </div>
