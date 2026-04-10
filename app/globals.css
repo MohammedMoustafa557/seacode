@@ -1,110 +1,44 @@
 @import "tailwindcss";
-
 @plugin "tailwindcss-animate";
 @plugin "@tailwindcss/typography";
 
 @custom-variant dark (&:is(.dark *));
 
-:root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --radius: 0.5rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-}
+/* =========================
+   1. Theme Configuration
+========================= */
+@theme {
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.145 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.145 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.985 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.396 0.141 25.723);
-  --destructive-foreground: oklch(0.637 0.237 25.331);
-  --border: oklch(0.269 0 0);
-  --input: oklch(0.269 0 0);
-  --ring: oklch(0.439 0 0);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(0.269 0 0);
-  --sidebar-ring: oklch(0.439 0 0);
-}
-
-@theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
+
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
+
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -114,21 +48,259 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  --animate-scan: scan 2s ease-in-out infinite;
-
-  @keyframes scan {
-    0% { transform: translateY(-10px); opacity: 0; }
-    10% { opacity: 1; }
-    90% { opacity: 1; }
-    100% { transform: translateY(220px); opacity: 0; }
-  }
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
 }
 
+/* =========================
+   2. Light Mode (Fallback)
+========================= */
+:root {
+  --background: hsl(240 100% 98%);
+  --foreground: hsl(232 40% 15%);
+
+  --card: hsl(0 0% 100%);
+  --card-foreground: hsl(232 40% 15%);
+
+  --popover: hsl(0 0% 100%);
+  --popover-foreground: hsl(232 40% 15%);
+
+  --primary: hsl(278 85% 60%);
+  --primary-foreground: hsl(0 0% 100%);
+
+  --secondary: hsl(195 90% 55%);
+  --secondary-foreground: hsl(0 0% 100%);
+
+  --accent: hsl(320 85% 60%);
+  --accent-foreground: hsl(0 0% 100%);
+
+  --muted: hsl(232 20% 94%);
+  --muted-foreground: hsl(232 15% 45%);
+
+  --border: hsl(232 20% 90%);
+  --input: hsl(232 20% 90%);
+  --ring: hsl(278 85% 60%);
+
+  --radius: 1.5rem;
+
+  --sidebar: hsl(240 100% 98%);
+  --sidebar-foreground: hsl(232 40% 15%);
+  --sidebar-primary: hsl(278 85% 60%);
+  --sidebar-primary-foreground: hsl(0 0% 100%);
+  --sidebar-accent: hsl(232 20% 94%);
+  --sidebar-accent-foreground: hsl(278 85% 60%);
+  --sidebar-border: hsl(232 20% 90%);
+  --sidebar-ring: hsl(195 90% 55%);
+}
+
+/* =========================
+   3. Dark Mode (MATCH IMAGE)
+========================= */
+.dark {
+  --background: hsl(232 35% 8%);
+  --foreground: hsl(220 30% 96%);
+
+  --card: hsl(232 30% 13%);
+  --card-foreground: hsl(220 30% 96%);
+
+  --popover: hsl(232 30% 13%);
+  --popover-foreground: hsl(220 30% 96%);
+
+  --primary: hsl(278 85% 65%);
+  --primary-foreground: hsl(0 0% 100%);
+
+  --secondary: hsl(195 90% 60%);
+  --secondary-foreground: hsl(232 35% 8%);
+
+  --muted: hsl(232 25% 20%);
+  --muted-foreground: hsl(220 15% 65%);
+
+  --accent: hsl(320 85% 65%);
+  --accent-foreground: hsl(0 0% 100%);
+
+  --destructive: hsl(0 65% 35%);
+  --destructive-foreground: hsl(0 0% 98%);
+
+  --border: hsl(232 25% 22%);
+  --input: hsl(232 25% 22%);
+  --ring: hsl(278 85% 65%);
+
+  --sidebar: hsl(232 35% 8%);
+  --sidebar-foreground: hsl(220 30% 96%);
+  --sidebar-primary: hsl(278 85% 65%);
+  --sidebar-primary-foreground: hsl(0 0% 100%);
+  --sidebar-accent: hsl(232 25% 18%);
+  --sidebar-accent-foreground: hsl(220 30% 96%);
+  --sidebar-border: hsl(232 25% 22%);
+  --sidebar-ring: hsl(195 90% 60%);
+}
+
+/* =========================
+   4. Base Styles
+========================= */
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+
   body {
     @apply bg-background text-foreground;
   }
+}
+
+/* =========================
+   5. Neon Utilities (اختياري)
+========================= */
+@layer utilities {
+
+
+
+  .glass-card {
+    @apply bg-white/5 backdrop-blur-lg border border-white/10 shadow-xl;
+  }
+
+
+  .glass-primary {
+    background: linear-gradient(
+            135deg,
+            hsl(278 85% 65% / 0.1),
+            hsl(195 90% 60% / 0.1)
+    );
+    backdrop-filter: blur(10px);
+    border: 1px solid hsl(278 85% 65% / 0.2);
+  }
+
+  .neon-glow {
+    box-shadow:
+            0 0 25px hsl(278 85% 65% / 0.35),
+            0 0 60px hsl(195 90% 60% / 0.25);
+  }
+
+  .neon-pink {
+    box-shadow:
+            0 0 25px hsl(320 85% 65% / 0.45);
+  }
+
+  .bg-hero-gradient {
+    background: linear-gradient(
+            135deg,
+            hsl(278 85% 65%),
+            hsl(195 90% 60%)
+    );
+  }
+
+  .bg-card-gradient {
+    background: linear-gradient(
+            180deg,
+            hsl(232 30% 15%),
+            hsl(232 35% 8%)
+    );
+  }
+}
+
+.remote-cursor {
+  background-color: #ffcc00; /* لون المؤشر */
+  width: 2px !important;
+  height: 20px !important;
+  position: absolute;
+  z-index: 20;
+}
+
+.remote-cursor-label {
+  position: absolute;
+  top: -18px;
+  left: 0;
+  background-color: #ffcc00;
+  color: black;
+  font-size: 10px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  white-space: nowrap;
+  pointer-events: none;
+  font-weight: bold;
+}
+
+/* تظليل النص للمستخدمين الآخرين */
+.remote-selection {
+  background-color: rgba(255, 204, 0, 0.3);
+}
+
+/* =========================================
+   LiveKit Custom Styles (Global Meeting)
+   ========================================= */
+.lk-control-bar {
+  background-color: hsl(var(--card)) !important;
+  border: 1px solid hsl(var(--border)) !important;
+  padding: 0.5rem !important;
+  border-radius: 9999px !important;
+}
+.lk-chat {
+  background-color: hsl(var(--card)) !important;
+  border-left: 1px solid hsl(var(--border));
+}
+.lk-chat-header, .lk-chat-entry {
+  background-color: transparent !important;
+}
+/* إجبار شبكة الفيديو والأعضاء على احترام الحاوية الخاصة بهم */
+.lk-grid-layout {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.lk-participant-tile {
+  border-radius: 1rem !important; /* عشان ياخد نفس حواف الصندوق */
+  overflow: hidden !important;
+}
+
+/* إخفاء الأفاتار العائم بره الشاشة لو LiveKit حاول يطلعه */
+.lk-focus-layout {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* =========================================
+   LiveKit Strict Overrides (إخفاء الأفاتار الافتراضي)
+   ========================================= */
+
+/* إخفاء الأفاتار الرمادي الافتراضي والاسم بتاع LiveKit في كل مكان للأبد */
+.lk-avatar,
+.lk-participant-metadata,
+.lk-focus-toggle-button,
+.lk-connection-quality {
+  display: none !important;
+}
+
+/* إجبار الفيديو (كاميرا أو شير سكرين) إنه يملى الشاشة وميصغرش أبداً */
+.lk-video-container,
+.lk-participant-tile video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+}
+
+/* =========================================
+   LiveKit Strict Overrides (إخفاء الأفاتار الافتراضي والبيانات نهائياً)
+   ========================================= */
+
+.lk-participant-placeholder,
+.lk-participant-placeholder * svg,
+.lk-avatar,
+.lk-participant-metadata,
+.lk-focus-toggle-button,
+.lk-connection-quality {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.lk-participant-tile {
+  background-color: transparent !important;
 }
