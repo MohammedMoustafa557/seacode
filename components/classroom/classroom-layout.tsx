@@ -28,7 +28,12 @@ import {
   Maximize2,
   X,
   FolderOpen,
-  MessageCircle
+  MessageCircle,
+  Circle,
+  BookOpen,
+  Terminal,
+  Sparkles,
+  Maximize
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/contexts/auth-context";
@@ -204,6 +209,10 @@ export function ClassroomLayout({
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [activeTab, setActiveTab] = useState("lesson");
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [activeRightPanel, setActiveRightPanel] = useState<"curriculum" | "task" | "ai">("curriculum");
+  const [isOverviewOpen, setIsOverviewOpen] = useState(false);
+  const [isWorkspaceOpen, setIsWorkspaceOpen] = useState(false);
   const [completedLessons, setCompletedLessons] = useState<Set<string>>(
     new Set()
   );
@@ -665,9 +674,9 @@ export function ClassroomLayout({
       <header className="flex h-16 items-center justify-between px-4 lg:px-6 bg-[#111] shrink-0 z-20 border-b border-white/5">
         <div className="flex items-center gap-6">
           <Link href="/dashboard" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
-            <span className="font-bold text-foreground text-lg tracking-tight">Sea Code Academy</span>
+            <span className="font-bold text-foreground text-xl tracking-tight text-red-500">SeaCode</span>
           </Link>
-          <Link href="/dashboard" className="hidden sm:flex items-center text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
+          <Link href="/dashboard" className="hidden sm:flex items-center text-sm font-medium text-muted-foreground hover:text-foreground transition-colors ml-2">
             <ChevronLeft className="w-4 h-4 mr-1" /> Course Overview
           </Link>
         </div>
@@ -688,15 +697,17 @@ export function ClassroomLayout({
           </div>
 
           <div className="flex items-center gap-4 border-l border-white/5 pl-4 lg:pl-6">
-            <button className="text-muted-foreground hover:text-foreground transition-colors">
-              <Search className="w-5 h-5" />
+            <button onClick={() => { setActiveRightPanel(activeRightPanel === 'task' ? 'curriculum' : 'task'); setIsSidebarOpen(true); }} className={`transition-colors ${activeRightPanel === 'task' ? 'text-purple-500' : 'text-muted-foreground hover:text-foreground'}`} title="Tasks">
+              <Circle className="w-5 h-5" />
             </button>
-            <button className="text-muted-foreground hover:text-foreground transition-colors">
-              <Calendar className="w-5 h-5" />
+            <button onClick={() => setIsOverviewOpen(true)} className="text-muted-foreground hover:text-foreground transition-colors" title="Overview">
+              <BookOpen className="w-5 h-5" />
             </button>
-            <button className="text-muted-foreground hover:text-foreground transition-colors relative">
-              <Bell className="w-5 h-5" />
-              <span className="absolute top-0 right-0 w-2 h-2 bg-purple-500 rounded-full"></span>
+            <button onClick={() => setIsWorkspaceOpen(true)} className="text-muted-foreground hover:text-foreground transition-colors" title="Workspace">
+              <Terminal className="w-5 h-5" />
+            </button>
+            <button onClick={() => { setActiveRightPanel(activeRightPanel === 'ai' ? 'curriculum' : 'ai'); setIsSidebarOpen(true); }} className={`transition-colors relative ${activeRightPanel === 'ai' ? 'text-purple-500' : 'text-muted-foreground hover:text-foreground'}`} title="AI Tutor">
+              <Sparkles className="w-5 h-5" />
             </button>
             <div className="w-8 h-8 bg-purple-900/20 rounded-full flex items-center justify-center ring-1 ring-white/10 overflow-hidden ml-2">
                {(user as any)?.user_metadata?.avatar_url ? (
@@ -726,15 +737,14 @@ export function ClassroomLayout({
 
             <div className="flex items-center gap-2">
                 <Button
-                    variant="ghost"
                     size="sm"
                     onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-                    className="hidden lg:flex items-center gap-2 text-muted-foreground hover:text-foreground hover:bg-white/5 rounded-full"
+                    className="hidden lg:flex items-center gap-2 bg-[#ff5a36] hover:bg-[#ff5a36]/90 text-white rounded-full font-semibold px-6 shadow-[0_0_15px_rgba(255,90,54,0.3)] transition-all"
                 >
                     {isSidebarOpen ? (
-                        <><Maximize2 className="w-4 h-4" /> <span className="hidden xl:inline">Focus Mode</span></>
+                        <>Focus Mode</>
                     ) : (
-                        <><Minimize2 className="w-4 h-4" /> <span className="hidden xl:inline">Show Sidebar</span></>
+                        <>Show Sidebar</>
                     )}
                 </Button>
             </div>
@@ -793,84 +803,7 @@ export function ClassroomLayout({
                      ) : null}
 
                      <div className="flex-1 overflow-hidden flex flex-col bg-[#0a0a0a]">
-                       <Tabs defaultValue="overview" className="flex flex-col h-full w-full">
-                         <div className="px-6 pt-4 border-b border-white/5 shrink-0">
-                           <TabsList className="bg-transparent h-auto p-0 flex gap-8 overflow-x-auto no-scrollbar">
-                             <TabsTrigger value="overview" className="text-sm font-semibold text-muted-foreground data-[state=active]:text-foreground data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-purple-500 rounded-none pb-3 px-1 shadow-none whitespace-nowrap">Overview</TabsTrigger>
-                             <TabsTrigger value="transcripts" className="text-sm font-semibold text-muted-foreground data-[state=active]:text-foreground data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-purple-500 rounded-none pb-3 px-1 shadow-none whitespace-nowrap">Transcripts</TabsTrigger>
-                             <TabsTrigger value="notes" className="text-sm font-semibold text-muted-foreground data-[state=active]:text-foreground data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-purple-500 rounded-none pb-3 px-1 shadow-none whitespace-nowrap">Notes</TabsTrigger>
-                             <TabsTrigger value="chat" className="text-sm font-semibold text-muted-foreground data-[state=active]:text-foreground data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-purple-500 rounded-none pb-3 px-1 shadow-none whitespace-nowrap">Live Chat</TabsTrigger>
-                             <TabsTrigger value="workspace" className="text-sm font-semibold text-muted-foreground data-[state=active]:text-foreground data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-purple-500 rounded-none pb-3 px-1 shadow-none whitespace-nowrap">Workspace</TabsTrigger>
-                             <TabsTrigger value="ai-grader" className="text-sm font-semibold text-muted-foreground data-[state=active]:text-foreground data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-purple-500 rounded-none pb-3 px-1 shadow-none whitespace-nowrap">AI Tutor</TabsTrigger>
-                           </TabsList>
-                         </div>
-                         <div className="flex-1 overflow-y-auto p-6">
-                           <TabsContent value="overview" className="m-0 h-full">
-                             <div className="max-w-3xl space-y-6">
-                               <div>
-                                 <h3 className="text-lg font-semibold text-foreground mb-2">About this lesson</h3>
-                                 <p className="text-sm text-muted-foreground leading-relaxed">
-                                   Welcome to {activeLesson?.title}. This lesson covers the fundamental concepts required for this module. You will learn the basics and explore key practices.
-                                 </p>
-                               </div>
-                               <div className="pt-6 border-t border-white/5">
-                                 <h3 className="text-lg font-semibold text-foreground mb-4">Resources</h3>
-                                 <div className="space-y-3">
-                                   <a href="#" className="flex items-center justify-between p-3 rounded-lg bg-[#111] hover:bg-[#222] transition-colors border border-white/5">
-                                     <div className="flex items-center gap-3">
-                                       <div className="w-8 h-8 rounded bg-purple-500/10 flex items-center justify-center">
-                                         <FileText className="w-4 h-4 text-purple-500" />
-                                       </div>
-                                       <span className="text-sm font-medium text-foreground">index.html</span>
-                                     </div>
-                                     <ArrowRight className="w-4 h-4 text-muted-foreground" />
-                                   </a>
-                                 </div>
-                               </div>
-                               <div className="pt-6 border-t border-white/5">
-                                 <h3 className="text-lg font-semibold text-foreground mb-4">Downloads</h3>
-                                 <div className="space-y-3">
-                                   {activeLesson?.pdf_url ? (
-                                     <a href={activeLesson.pdf_url} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between p-3 rounded-lg bg-[#111] hover:bg-[#222] transition-colors border border-white/5">
-                                       <div className="flex items-center gap-3">
-                                         <div className="w-8 h-8 rounded bg-purple-500/10 flex items-center justify-center">
-                                           <FolderOpen className="w-4 h-4 text-purple-500" />
-                                         </div>
-                                         <span className="text-sm font-medium text-foreground">css_cheat_sheet.pdf</span>
-                                       </div>
-                                       <ArrowRight className="w-4 h-4 text-muted-foreground" />
-                                     </a>
-                                   ) : (
-                                     <div className="text-sm text-muted-foreground">No downloads available.</div>
-                                   )}
-                                 </div>
-                               </div>
-                               <NavigationButtons />
-                             </div>
-                           </TabsContent>
-                           <TabsContent value="transcripts" className="m-0 h-full text-sm text-muted-foreground">
-                             Transcripts will appear here.
-                           </TabsContent>
-                           <TabsContent value="notes" className="m-0 h-full">
-                             <NotesTool />
-                           </TabsContent>
-                           <TabsContent value="chat" className="m-0 h-full">
-                             <div className="h-[400px] border border-white/5 rounded-xl overflow-hidden bg-[#111]">
-                                <LiveChat courseId={courseId} isInstructor={!!(user && course && user.id === course.instructor_id)} />
-                             </div>
-                           </TabsContent>
-                           <TabsContent value="workspace" className="m-0 h-full">
-                             <div className="h-[400px] border border-white/5 rounded-xl overflow-hidden bg-[#111]">
-                               <CodeWorkspace code={workspaceCode} setCode={setWorkspaceCode} selectedLanguage={selectedWorkspaceLanguage} onLanguageChange={handleWorkspaceLanguageChange} supportedLanguages={supportedLanguages} onTerminalChange={setTerminalOutput} />
-                             </div>
-                           </TabsContent>
-                           <TabsContent value="ai-grader" className="m-0 h-full">
-                             <div className="h-[400px] border border-white/5 rounded-xl overflow-hidden bg-[#111]">
-                               <ClassroomAI terminalOutput={terminalOutput} language={selectedWorkspaceLanguage.language} challengeGoal={activeLesson?.title} />
-                             </div>
-                           </TabsContent>
-                         </div>
-                       </Tabs>
+
                      </div>
                  </div>
                )}
@@ -885,13 +818,15 @@ export function ClassroomLayout({
             bg-[#111] flex flex-col shrink-0 z-10 transition-all duration-300
             lg:h-full border-t border-white/5 lg:border-t-0
         `}>
-            {/* Curriculum Playlist */}
+            {/* Dynamic Right Panel Content */}
             <div className="flex-1 flex flex-col min-h-0 bg-[#111]">
-                <div className="p-6 pb-2 border-b border-white/5 bg-[#0a0a0a]">
-                    <h3 className="font-bold text-lg text-foreground tracking-tight uppercase">
-                        WEB & HTML INTRO
-                    </h3>
-                </div>
+                {activeRightPanel === "curriculum" && (
+                  <>
+                    <div className="p-6 pb-2 border-b border-white/5 bg-[#0a0a0a]">
+                        <h3 className="font-bold text-lg text-foreground tracking-tight uppercase">
+                            WEB & HTML INTRO
+                        </h3>
+                    </div>
 
                 <ScrollArea className="flex-1 px-4 py-4 pb-24">
                     <div className="space-y-4">
@@ -962,12 +897,133 @@ export function ClassroomLayout({
                        )})}
                     </div>
                 </ScrollArea>
+                  </>
+                )}
+
+                {activeRightPanel === "task" && (
+                  <div className="flex flex-col h-full w-full bg-[#111]">
+                     <div className="p-6 pb-4 border-b border-white/5 bg-[#0a0a0a] flex items-center justify-between">
+                        <h3 className="font-bold text-lg text-foreground tracking-tight uppercase">
+                            LESSON TASKS
+                        </h3>
+                        <Button variant="ghost" size="icon" onClick={() => setActiveRightPanel('curriculum')}>
+                           <X className="w-4 h-4" />
+                        </Button>
+                     </div>
+                     <div className="flex-1 overflow-y-auto p-6">
+                        {currentLessonHasQuiz ? (
+                            <TasksQuiz lessonId={activeLesson?.id || ''} courseId={courseId} />
+                        ) : activeLesson?.has_assignment ? (
+                            <AssignmentSubmission courseId={courseId} lessonId={activeLesson?.id || ''} lessonTitle={activeLesson?.title || ''} assignmentDescription={activeLesson?.assignment_description} />
+                        ) : (
+                            <div className="text-muted-foreground text-sm text-center py-10 flex flex-col items-center gap-3">
+                                <ListChecks className="w-8 h-8 opacity-20" />
+                                No tasks for this lesson.
+                            </div>
+                        )}
+                     </div>
+                  </div>
+                )}
+
+                {activeRightPanel === "ai" && (
+                  <div className="flex flex-col h-full w-full bg-[#111]">
+                     <div className="p-6 pb-4 border-b border-white/5 bg-[#0a0a0a] flex items-center justify-between">
+                        <h3 className="font-bold text-lg text-foreground tracking-tight uppercase flex items-center gap-2">
+                            <Sparkles className="w-5 h-5 text-purple-500" /> AI TUTOR
+                        </h3>
+                        <Button variant="ghost" size="icon" onClick={() => setActiveRightPanel('curriculum')}>
+                           <X className="w-4 h-4" />
+                        </Button>
+                     </div>
+                     <div className="flex-1 overflow-hidden">
+                         <ClassroomAI terminalOutput={terminalOutput} language={selectedWorkspaceLanguage.language} challengeGoal={activeLesson?.title} />
+                     </div>
+                  </div>
+                )}
             </div>
         </div>
       </div>
 
 
+
+      {/* Floating Action Button: Live Chat */}
+      <div className="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-4 lg:bottom-10 lg:right-10">
+         {isChatOpen && (
+             <div className="w-[350px] h-[500px] bg-[#111] ring-1 ring-white/10 shadow-2xl rounded-2xl overflow-hidden flex flex-col animate-in slide-in-from-bottom-5 fade-in duration-200">
+                 <div className="flex items-center justify-between p-4 border-b border-white/5 bg-[#0a0a0a]">
+                     <h3 className="font-bold text-sm text-foreground flex items-center gap-2">
+                        <MessageSquare className="w-4 h-4 text-purple-500" /> Live Class Chat
+                     </h3>
+                     <Button variant="ghost" size="icon" className="h-6 w-6 rounded-full text-muted-foreground hover:text-foreground" onClick={() => setIsChatOpen(false)}>
+                         <X className="w-4 h-4" />
+                     </Button>
+                 </div>
+                 <div className="flex-1 overflow-hidden bg-[#0a0a0a]">
+                     <LiveChat courseId={courseId} isInstructor={!!(user && course && user.id === course.instructor_id)} />
+                 </div>
+             </div>
+         )}
+
+         <Button
+            onClick={() => setIsChatOpen(!isChatOpen)}
+            className={`h-14 w-14 rounded-full shadow-xl transition-transform hover:scale-105 flex items-center justify-center ${isChatOpen ? 'bg-[#222] text-foreground hover:bg-[#333]' : 'bg-[#ff5a36] text-white hover:bg-[#ff5a36]/90'}`}
+         >
+             {isChatOpen ? <X className="w-6 h-6" /> : <MessageSquare className="w-6 h-6" />}
+         </Button>
+      </div>
+
       <CourseRecommendation open={showRecommendation} onClose={() => setShowRecommendation(false)} nextCourse={nextCourseData} />
+
+      {/* Overview Modal */}
+      {isOverviewOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="bg-[#111] border border-white/10 rounded-2xl p-8 max-w-lg w-full shadow-2xl relative animate-in fade-in zoom-in-95 duration-200">
+             <Button variant="ghost" size="icon" className="absolute top-4 right-4 text-muted-foreground" onClick={() => setIsOverviewOpen(false)}>
+                <X className="w-5 h-5" />
+             </Button>
+             <h2 className="text-2xl font-bold text-foreground mb-2">Course Overview</h2>
+             <p className="text-muted-foreground leading-relaxed mb-6">
+                This course covers all aspects of {course?.title}. You'll explore key concepts and practical implementations throughout the {course?.modules?.length} modules.
+             </p>
+             <div className="space-y-4">
+                <div className="flex justify-between p-4 bg-white/5 rounded-xl border border-white/5">
+                   <span className="text-muted-foreground">Instructor</span>
+                   <span className="font-semibold text-foreground">John Doe</span>
+                </div>
+                <div className="flex justify-between p-4 bg-white/5 rounded-xl border border-white/5">
+                   <span className="text-muted-foreground">Completion</span>
+                   <span className="font-semibold text-purple-400">{Math.min(progressPercentage, 100)}%</span>
+                </div>
+             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Workspace Fullscreen Modal */}
+      {isWorkspaceOpen && (
+        <div className="fixed inset-0 z-50 flex flex-col bg-[#0a0a0a] animate-in fade-in zoom-in-95 duration-200">
+          <div className="flex items-center justify-between p-4 bg-[#111] border-b border-white/10 shrink-0">
+             <div className="flex items-center gap-3">
+                 <div className="w-8 h-8 rounded-lg bg-purple-500/20 flex items-center justify-center">
+                     <Terminal className="w-4 h-4 text-purple-500" />
+                 </div>
+                 <h2 className="text-lg font-bold text-foreground tracking-tight">Code Workspace</h2>
+             </div>
+             <div className="flex items-center gap-2">
+                 <Button variant="ghost" size="sm" className="gap-2 text-muted-foreground hover:text-foreground">
+                    <Maximize className="w-4 h-4" /> Fullscreen
+                 </Button>
+                 <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground ml-2" onClick={() => setIsWorkspaceOpen(false)}>
+                    <X className="w-5 h-5" />
+                 </Button>
+             </div>
+          </div>
+          <div className="flex-1 overflow-hidden">
+             <CodeWorkspace code={workspaceCode} setCode={setWorkspaceCode} selectedLanguage={selectedWorkspaceLanguage} onLanguageChange={handleWorkspaceLanguageChange} supportedLanguages={supportedLanguages} onTerminalChange={setTerminalOutput} />
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
