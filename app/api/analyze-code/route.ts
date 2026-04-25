@@ -15,12 +15,8 @@ export async function POST(req: Request) {
         // 1. جلب بيانات المستخدم
         const { data: { user } } = await supabase.auth.getUser();
 
-        // إذا لم يكن مسجلاً، نعتبره Guest لكن نفضل التسجيل لعمل المميزات
         if (!user) {
-            return NextResponse.json({
-                action: "chat",
-                reply: "Please log in to access your personalized roadmap and workspace."
-            });
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
         // جلب تفاصيل البروفايل

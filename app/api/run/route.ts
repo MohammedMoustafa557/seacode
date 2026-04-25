@@ -1,14 +1,19 @@
-// app/api/run/route.ts
 import { NextResponse } from "next/server";
+import { createClient } from "@/utils/supabase/server";
 
-// نفس الرابط الثابت المستخدم في code-executor (Chat AI)
 const RUNNER_URL = "https://seacode-runner.onrender.com/execute";
 
 export async function POST(req: Request) {
     try {
+        const supabase = await createClient();
+        const { data: { user } } = await supabase.auth.getUser();
+
+        if (!user) {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+
         const { language, code } = await req.json();
 
-        // إذا كانت اللغة HTML/CSS، لا نحتاج لسيرفر، المتصفح يعرضها
         if (language === "html" || language === "css") {
             return NextResponse.json({ output: "HTML/CSS runs in the browser preview." });
         }
@@ -24,16 +29,16 @@ export async function POST(req: Request) {
         if (data.output !== undefined) {
             return NextResponse.json({ output: data.output });
         }
+
         const msg = data.error || data.message || (response.ok ? "No output" : `HTTP ${response.status}`);
         if (!response.ok) {
-            console.error("[api/run] Runner error:", msg);
             return NextResponse.json({ output: msg }, { status: 500 });
         }
         return NextResponse.json({ output: msg || "Execution completed (no output)." });
-    } catch (error: any) {
-        console.error("[api/run] Exception:", error?.message);
+    } catch (error: unknown) {
+        console.error("[api/run] Exception:", error instanceof Error ? error.message : error);
         return NextResponse.json(
-            { output: `Server Error: ${error.message}` },
+            { output: "An error occurred while executing your code. Please try again." },
             { status: 500 }
         );
     }

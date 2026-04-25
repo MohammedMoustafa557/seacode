@@ -1,21 +1,35 @@
 import { NextResponse } from "next/server"
-import { supabase } from "@/lib/supabase"
+import { createClient } from "@/utils/supabase/server"
 
 export async function GET(request: Request) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  }
+
   const { searchParams } = new URL(request.url)
   const userId = searchParams.get("userId")
   const courseId = searchParams.get("courseId")
 
-  let query = supabase.from("enrollments").select("*")
+  // Users can only query their own enrollments; admins may query others
+  const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
+  const isAdmin = profile?.role === "admin"
 
-  if (userId) query = query.eq("user_id", userId)
+  if (userId && userId !== user.id && !isAdmin) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+  }
+
+  const targetUserId = userId || user.id
+
+  let query = supabase.from("enrollments").select("*").eq("user_id", targetUserId)
   if (courseId) query = query.eq("course_id", courseId)
 
   const { data, error } = await query
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-  // Mapping
   const enrollments = data.map(e => ({
     id: e.id,
     userId: e.user_id,
@@ -31,12 +45,24 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
     const body = await request.json()
-    
+
+    // Users can only enroll themselves
+    if (body.userId && body.userId !== user.id) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    }
+
     const { data, error } = await supabase
       .from("enrollments")
       .insert([{
-        user_id: body.userId,
+        user_id: user.id,
         course_id: body.courseId,
         status: 'active',
         progress: 0,
@@ -48,7 +74,8 @@ export async function POST(request: Request) {
     if (error) throw error
 
     return NextResponse.json({ enrollment: data })
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "Internal server error"
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }
