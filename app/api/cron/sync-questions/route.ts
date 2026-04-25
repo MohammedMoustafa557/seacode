@@ -32,14 +32,11 @@ export async function GET(request: NextRequest) {
         // 🛡️ بداية كود الحماية (Security Check) 🛡️
         const authHeader = request.headers.get('authorization');
 
-        // لو إحنا على سيرفر حقيقي (Production) وكلمة السر مش مطابقة، ارفض الطلب
-        if (process.env.NODE_ENV === 'production' && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-            console.warn("⚠️ تم صد محاولة غير مصرح بها لتشغيل الـ Cron Job!");
+        if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
         // 🛡️ نهاية كود الحماية 🛡️
 
-        console.log("🚀 Starting SeaCode Ultimate Sync (SO, GitHub, Reddit)...");
         const headers = { 'User-Agent': 'SeaCode-Academy-App' };
 
         // 1. Stack Overflow (5 أسئلة)

@@ -8,6 +8,8 @@ type UserRole = "student" | "instructor" | "parent" | "admin";
 const protectedRoutes: Record<string, UserRole[]> = {
   "/dashboard": ["student", "admin"],
   "/classroom": ["student", "admin"],
+  "/workspace": ["student", "instructor", "admin"],
+  "/tournament": ["student", "instructor", "admin"],
   "/instructor": ["instructor", "admin"],
   "/admin": ["admin"],
   "/parent": ["parent", "admin"],

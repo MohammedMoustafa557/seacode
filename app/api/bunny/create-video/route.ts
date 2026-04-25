@@ -1,30 +1,44 @@
 import { NextResponse } from "next/server";
+import { createClient } from "@/utils/supabase/server";
 
 export async function POST(request: Request) {
     try {
+        const supabase = await createClient();
+        const { data: { user } } = await supabase.auth.getUser();
+
+        if (!user) {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+
+        const { data: profile } = await supabase
+            .from("profiles")
+            .select("role")
+            .eq("id", user.id)
+            .single();
+
+        if (profile?.role !== "instructor" && profile?.role !== "admin") {
+            return NextResponse.json({ error: "Forbidden: only instructors may upload videos" }, { status: 403 });
+        }
+
         const { title } = await request.json();
-        
-        // 1. قراءة المفاتيح السرية من السيرفر (Backend)
+
         const managerKey = process.env.BUNNY_API_KEY_MANAGER;
         const libraryId = process.env.BUNNY_LIBRARY_ID;
-        // المفتاح العام (STREAM ACCESS KEY) الذي يجب أن يستخدمه المتصفح
-        const streamAccessKey = process.env.NEXT_PUBLIC_BUNNY_API_KEY_STREAM_ACCESS; 
+        const streamAccessKey = process.env.NEXT_PUBLIC_BUNNY_API_KEY_STREAM_ACCESS;
 
         if (!managerKey || !libraryId || !streamAccessKey) {
-            console.error("Missing Bunny Manager Key, Stream Access Key, or Library ID.");
             return NextResponse.json(
                 { error: "Server Configuration Error: Check .env.local keys." },
                 { status: 500 }
             );
         }
 
-        // 2. إنشاء فيديو جديد (الحجز) - يستخدم المفتاح الأقوى
         const createResponse = await fetch(
             `https://video.bunnycdn.com/library/${libraryId}/videos`,
             {
                 method: "POST",
                 headers: {
-                    "AccessKey": managerKey, // 🛑 المفتاح الأقوى (Manager Key)
+                    "AccessKey": managerKey,
                     "Content-Type": "application/json",
                 },
                 body: JSON.stringify({ title: title || "New Course Video" }),
@@ -32,10 +46,8 @@ export async function POST(request: Request) {
         );
 
         if (!createResponse.ok) {
-            const errorBody = await createResponse.text();
-            console.error("Bunny Create API Failed:", errorBody);
             return NextResponse.json(
-                { error: `Bunny Create Failed: Check BUNNY_API_KEY_MANAGER permissions.` },
+                { error: "Failed to create video slot. Check BUNNY_API_KEY_MANAGER permissions." },
                 { status: 500 }
             );
         }
@@ -43,21 +55,16 @@ export async function POST(request: Request) {
         const videoData = await createResponse.json();
         const videoId = videoData.guid;
 
-        // 3. إرسال رابط الرفع + المفتاح العام الخاص بالرفع إلى الواجهة الأمامية
         return NextResponse.json({
             videoId,
             libraryId,
-            // 🛑 رابط الـ PUT Request الذي يجب أن يستخدمه المتصفح للرفع الفعلي
-            uploadUrl: `https://video.bunnycdn.com/library/${libraryId}/videos/${videoId}`, 
-            // 🛑 نرسل المفتاح الخاص بالرفع (Stream Access Key) للواجهة الأمامية
-            uploadKey: streamAccessKey, 
+            uploadUrl: `https://video.bunnycdn.com/library/${libraryId}/videos/${videoId}`,
+            uploadKey: streamAccessKey,
         });
 
-    } catch (error: any) {
-        console.error("Internal API Error:", error.message);
-        return NextResponse.json(
-            { error: error.message || "Internal Server Error during Bunny Setup" },
-            { status: 500 }
-        );
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : "Internal Server Error";
+        console.error("Bunny create-video error:", message);
+        return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }
 }
