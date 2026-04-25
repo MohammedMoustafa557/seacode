@@ -38,24 +38,27 @@ export function ActiveCourses({ userId }: { userId: string }) {
       }
 
       const coursesWithProgress = await Promise.all(
-        enrollments.map(async (enrollment) => {
-          // Fetch completed lessons and total lessons in parallel for efficiency
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (enrollments as any[]).map(async (enrollment) => {
+          const courseData = Array.isArray(enrollment.courses)
+            ? enrollment.courses[0]
+            : enrollment.courses;
           const [completedLessons, totalLessons] = await Promise.all([
             supabase
               .from("lesson_completions")
               .select("id", { count: "exact", head: true })
               .eq("user_id", userId)
-              .eq("course_id", enrollment.courses.id),
+              .eq("course_id", courseData?.id),
             supabase
-              .from("lessons") // Assuming your lessons table is named 'lessons'
+              .from("lessons")
               .select("id", { count: "exact", head: true })
-              .eq("course_id", enrollment.courses.id),
+              .eq("course_id", courseData?.id),
           ]);
 
-          const total = totalLessons.count || 1; // Avoid division by zero
+          const total = totalLessons.count || 1;
           const completed = completedLessons.count || 0;
           const progress = Math.round((completed / total) * 100);
-          return { ...enrollment, progress };
+          return { ...enrollment, courses: courseData, progress } as EnrolledCourse;
         })
       );
 

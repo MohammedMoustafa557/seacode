@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
       roomJoin: true,
       canPublish: true,
       canSubscribe: true,
-      canRemoveParticipant: isInstructor,
+      roomAdmin: isInstructor,
     });
 
     const token = await at.toJwt();

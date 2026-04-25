@@ -1,19 +1,38 @@
 import { NextResponse } from "next/server"
-import { getDatabase } from "@/lib/db/database"
+import { createClient } from "@/utils/supabase/server"
 
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
-    const { userId } = await request.json()
-    const db = getDatabase()
-    const session = db.joinSession(id, userId)
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
 
-    if (!session) {
-      return NextResponse.json({ error: "Session not found" }, { status: 404 })
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+
+    const { data: session, error: fetchErr } = await supabase
+      .from("live_sessions")
+      .select("id, attendees")
+      .eq("id", id)
+      .single()
+
+    if (fetchErr || !session) return NextResponse.json({ error: "Session not found" }, { status: 404 })
+
+    const attendees: string[] = session.attendees || []
+    if (attendees.includes(user.id)) {
+      return NextResponse.json({ session, alreadyJoined: true })
     }
 
-    return NextResponse.json({ session })
-  } catch (error) {
+    const { data, error } = await supabase
+      .from("live_sessions")
+      .update({ attendees: [...attendees, user.id] })
+      .eq("id", id)
+      .select()
+      .single()
+
+    if (error) throw error
+
+    return NextResponse.json({ session: data })
+  } catch {
     return NextResponse.json({ error: "Failed to join session" }, { status: 500 })
   }
 }

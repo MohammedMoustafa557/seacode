@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import { createClient } from "@/utils/supabase/server";
+import { checkRateLimit, AI_LIMIT } from "@/lib/rate-limit";
+import { cap } from "@/lib/sanitize";
 
 export async function POST(req: Request) {
     try {
@@ -9,6 +11,14 @@ export async function POST(req: Request) {
 
         if (!user) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+
+        const rl = checkRateLimit(`ai:${user.id}`, AI_LIMIT.max, AI_LIMIT.windowMs);
+        if (!rl.allowed) {
+            return NextResponse.json(
+                { action: "hint", reply: "Too many requests. Please wait a moment before sending another message." },
+                { status: 429 }
+            );
         }
 
         const apiKey = process.env.GROQ_API_KEY || process.env.OPENAI_API_KEY;
@@ -39,8 +49,8 @@ export async function POST(req: Request) {
         }
 
         const currentLanguage = context.language || "javascript";
-        const currentCode = context.currentCode || "";
-        const terminalOutput = context.terminalOutput || "";
+        const currentCode = cap(context.currentCode || "", 10_000);
+        const terminalOutput = cap(context.terminalOutput || "", 10_000);
 
         const systemPrompt = `
 You are the "SeaCode Polyglot Engine", a world-class expert in ALL programming languages (Python, JavaScript, C++, PHP, Java, etc.).
@@ -97,8 +107,7 @@ ${terminalOutput || "No output generated yet."}
             return NextResponse.json({ action: "hint", reply: responseText });
         }
 
-    } catch (error: unknown) {
-        console.error("Classroom AI Error:", error instanceof Error ? error.message : error);
+    } catch {
         return NextResponse.json(
             { action: "hint", reply: "Internal error. Please try again." },
             { status: 500 }

@@ -54,9 +54,25 @@ export async function POST(request: Request) {
 
     const body = await request.json()
 
+    if (!body.courseId) {
+      return NextResponse.json({ error: "courseId is required" }, { status: 400 })
+    }
+
     // Users can only enroll themselves
     if (body.userId && body.userId !== user.id) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    }
+
+    // Duplicate enrollment check
+    const { data: existing } = await supabase
+      .from("enrollments")
+      .select("id")
+      .eq("user_id", user.id)
+      .eq("course_id", body.courseId)
+      .maybeSingle()
+
+    if (existing) {
+      return NextResponse.json({ error: "Already enrolled in this course" }, { status: 409 })
     }
 
     const { data, error } = await supabase
@@ -74,8 +90,7 @@ export async function POST(request: Request) {
     if (error) throw error
 
     return NextResponse.json({ enrollment: data })
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Internal server error"
-    return NextResponse.json({ error: message }, { status: 500 })
+  } catch {
+    return NextResponse.json({ error: "Failed to create enrollment" }, { status: 500 })
   }
 }

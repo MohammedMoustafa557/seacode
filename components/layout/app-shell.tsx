@@ -22,9 +22,10 @@ import { GlobalWatcher } from "@/components/layout/global-watcher";
 // ✅ استيراد الهوك الخاص بالإشعارات
 import { useFCM } from "@/hooks/use-fcm";
 
-interface AppShellProps {
+export interface AppShellProps {
     children: React.ReactNode;
     user?: any;
+    noPadding?: boolean;
 }
 
 export function AppShell({ children, user: propUser }: AppShellProps) {

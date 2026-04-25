@@ -1,13 +1,23 @@
 import { NextResponse } from "next/server"
-import { getDatabase } from "@/lib/db/database"
+import { createClient } from "@/utils/supabase/server"
 
-export async function POST(request: Request) {
+export async function POST() {
   try {
-    const { userId } = await request.json()
-    const db = getDatabase()
-    db.markAllNotificationsRead(userId)
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+
+    const { error } = await supabase
+      .from("notifications")
+      .update({ is_read: true })
+      .eq("user_id", user.id)
+      .eq("is_read", false)
+
+    if (error) throw error
+
     return NextResponse.json({ success: true })
-  } catch (error) {
-    return NextResponse.json({ error: "Failed to mark notifications read" }, { status: 500 })
+  } catch {
+    return NextResponse.json({ error: "Failed to mark notifications as read" }, { status: 500 })
   }
 }

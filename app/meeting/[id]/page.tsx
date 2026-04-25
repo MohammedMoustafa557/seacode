@@ -95,7 +95,7 @@ export default function MeetingPageLoader() {
                 .from("enrollments")
                 .select("id")
                 .eq("user_id", user.id)
-                .eq("course_id", sessionData.course_id)
+                .eq("course_id", (sessionData as { course_id?: string }).course_id ?? "")
                 .single();
 
             if (!isActive) return;
@@ -104,7 +104,7 @@ export default function MeetingPageLoader() {
         }
 
         // 🟢 4. جلب التوكن الخاص بـ LiveKit
-        const username = user.user_metadata?.full_name || user.email || "Guest";
+        const username = (user.user_metadata as Record<string, string> | null)?.full_name || user.email || "Guest";
         // بنستخدم الـ id اللي جاي من الرابط لأنه هو اسم الغرفة الفعلي في LiveKit
         const roomName = isEvent ? id : sessionData.id;
         const url = `/api/livekit?room=${roomName}&username=${encodeURIComponent(username)}&isInstructor=${isInstructor}`;

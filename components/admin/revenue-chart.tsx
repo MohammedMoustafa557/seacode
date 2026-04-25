@@ -59,7 +59,7 @@ export function RevenueChart() {
                   borderRadius: "8px",
                 }}
                 labelStyle={{ color: "#e2e8f0" }}
-                formatter={(value: number) => [`$${value.toLocaleString()}`, "Revenue"]}
+                formatter={(value) => [`$${Number(value ?? 0).toLocaleString()}`, "Revenue"] as [string, string]}
               />
               <Area
                 type="monotone"

@@ -1,5 +1,9 @@
 // /api/notifications/trigger-webhook.ts
-export default async function handler(req, res) {
+// Pages-Router-style Supabase webhook handler for push notifications
+import type { NextApiRequest, NextApiResponse } from "next";
+import { adminMessaging } from "@/lib/firebase-admin";
+
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
     const { record, table } = req.body;
 
     let title = "";
@@ -14,8 +18,12 @@ export default async function handler(req, res) {
         body = `جهز القهوة وكودك! عندنا محاضرة لايف بعنوان: ${record.title}، يوم ${record.date} الساعة ${record.time}.`;
     }
 
-    // الكود اللي بيبعت لفيربيز (الميثود اللي عملناها قبل كدة)
-    await sendGlobalNotification(title, body);
+    if (title && adminMessaging) {
+        await adminMessaging.send({
+            notification: { title, body },
+            topic: "all-users",
+        });
+    }
 
     return res.status(200).json({ success: true });
 }

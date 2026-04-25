@@ -1,6 +1,23 @@
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
+import { z } from "zod";
 import { createClient } from "@/utils/supabase/server";
+import { checkRateLimit, AI_LIMIT } from "@/lib/rate-limit";
+import { cap } from "@/lib/sanitize";
+
+const MessageSchema = z.object({
+    role: z.enum(["user", "assistant"]),
+    content: z.string().max(10_000),
+});
+
+const ChatSchema = z.object({
+    messages: z.array(MessageSchema).min(1).max(50),
+    context: z.object({
+        language: z.string().max(50).optional(),
+        currentCode: z.string().max(50_000).optional(),
+        selectedText: z.string().max(10_000).optional(),
+    }).optional(),
+});
 
 export async function POST(req: Request) {
     try {
@@ -11,16 +28,32 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
+        const rl = checkRateLimit(`ai:${user.id}`, AI_LIMIT.max, AI_LIMIT.windowMs);
+        if (!rl.allowed) {
+            return NextResponse.json(
+                { action: "chat", reply: "Too many requests. Please wait a moment before sending another message." },
+                { status: 429 }
+            );
+        }
+
+        const body = await req.json().catch(() => null);
+        if (!body) return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+
+        const parsed = ChatSchema.safeParse(body);
+        if (!parsed.success) {
+            return NextResponse.json({ error: "Invalid request", details: parsed.error.flatten() }, { status: 400 });
+        }
+
+        const { messages, context } = parsed.data;
+
         const githubToken = process.env.GITHUB_TOKEN;
         const groqApiKey1 = process.env.GROQ_API_KEY;
         const groqApiKey2 = process.env.GROQ_API_KEY_2;
         const groqApiKey3 = process.env.GROQ_API_KEY_3;
 
-        const { messages, context } = await req.json();
-
         const currentLanguage = context?.language || "javascript";
-        const currentCode = context?.currentCode || "";
-        const selectedText = context?.selectedText || "";
+        const currentCode = cap(context?.currentCode || "", 10_000);
+        const selectedText = cap(context?.selectedText || "", 10_000);
 
         let userName = "Student";
         let coursesReport = "No active courses.";
@@ -89,7 +122,7 @@ export async function POST(req: Request) {
 
         const formattedMessages = [
             { role: "system", content: systemPrompt },
-            ...recentMessages.map((msg: { role: string; content: string }) => ({
+            ...recentMessages.map((msg) => ({
                 role: msg.role === "user" ? "user" : "assistant",
                 content: msg.content
             }))
@@ -115,12 +148,14 @@ export async function POST(req: Request) {
             apiKey: groqApiKey3,
         }) : null;
 
+        type ChatMessage = Parameters<OpenAI["chat"]["completions"]["create"]>[0]["messages"];
+
         let response;
 
         try {
             if (!githubClient) throw new Error("No GitHub Token");
             response = await githubClient.chat.completions.create({
-                messages: formattedMessages as Parameters<typeof githubClient.chat.completions.create>[0]["messages"],
+                messages: formattedMessages as ChatMessage,
                 model: "gpt-4o",
                 temperature: 0.5,
                 response_format: { type: "json_object" }
@@ -129,7 +164,7 @@ export async function POST(req: Request) {
             try {
                 if (!groqClient1) throw new Error("No Groq Key 1");
                 response = await groqClient1.chat.completions.create({
-                    messages: formattedMessages as Parameters<typeof groqClient1.chat.completions.create>[0]["messages"],
+                    messages: formattedMessages as ChatMessage,
                     model: "llama-3.3-70b-versatile",
                     temperature: 0.5,
                     response_format: { type: "json_object" }
@@ -138,7 +173,7 @@ export async function POST(req: Request) {
                 try {
                     if (!groqClient2) throw new Error("No Groq Key 2");
                     response = await groqClient2.chat.completions.create({
-                        messages: formattedMessages as Parameters<typeof groqClient2.chat.completions.create>[0]["messages"],
+                        messages: formattedMessages as ChatMessage,
                         model: "llama-3.3-70b-versatile",
                         temperature: 0.5,
                         response_format: { type: "json_object" }
@@ -147,23 +182,19 @@ export async function POST(req: Request) {
                     try {
                         if (!groqClient3) throw new Error("No Groq Key 3");
                         response = await groqClient3.chat.completions.create({
-                            messages: formattedMessages as Parameters<typeof groqClient3.chat.completions.create>[0]["messages"],
+                            messages: formattedMessages as ChatMessage,
                             model: "llama-3.3-70b-versatile",
                             temperature: 0.5,
                             response_format: { type: "json_object" }
                         });
                     } catch {
-                        try {
-                            if (!groqClient1) throw new Error("No Groq Key");
-                            response = await groqClient1.chat.completions.create({
-                                messages: formattedMessages as Parameters<typeof groqClient1.chat.completions.create>[0]["messages"],
-                                model: "llama-3.1-8b-instant",
-                                temperature: 0.5,
-                                response_format: { type: "json_object" }
-                            });
-                        } catch (errorLevel5) {
-                            throw errorLevel5;
-                        }
+                        if (!groqClient1) throw new Error("No Groq Key");
+                        response = await groqClient1.chat.completions.create({
+                            messages: formattedMessages as ChatMessage,
+                            model: "llama-3.1-8b-instant",
+                            temperature: 0.5,
+                            response_format: { type: "json_object" }
+                        });
                     }
                 }
             }
@@ -181,8 +212,7 @@ export async function POST(req: Request) {
             });
         }
 
-    } catch (error: unknown) {
-        console.error("Critical Chat Error:", error);
+    } catch {
         return NextResponse.json(
             { action: "chat", reply: "عذراً، جميع الخوادم تواجه ضغطاً حالياً. يرجى المحاولة بعد قليل. / Sorry, all servers are busy right now. Please try again in a moment." },
             { status: 500 }

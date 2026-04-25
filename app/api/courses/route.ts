@@ -1,44 +1,46 @@
 import { NextResponse } from "next/server"
-import { supabase } from "@/lib/supabase" // تأكد إن المسار صح حسب مكان ملف supabase.ts
+import { z } from "zod"
+import { createClient } from "@/utils/supabase/server"
+
+const CourseSchema = z.object({
+  title: z.string().min(1).max(200),
+  description: z.string().max(5000).optional(),
+  price: z.number().min(0).optional(),
+  instructorId: z.string().uuid().optional(),
+  thumbnailUrl: z.string().url().optional().nullable(),
+  introVideoUrl: z.string().url().optional().nullable(),
+  level: z.enum(["beginner", "intermediate", "advanced"]).optional(),
+  category: z.string().max(100).optional(),
+})
 
 export async function GET(request: Request) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  }
+
   const { searchParams } = new URL(request.url)
   const instructorId = searchParams.get("instructorId")
   const status = searchParams.get("status")
 
-  // 1. نبدأ استعلام أساسي
-  let query = supabase
-    .from('courses')
-    .select('*')
-    .order('created_at', { ascending: false })
+  let query = supabase.from("courses").select("*").order("created_at", { ascending: false })
 
-  // 2. تطبيق الفلاتر لو موجودة (Dynamic Filtering)
-  if (instructorId) {
-    // لاحظ: في الداتابيز اسمها instructor_id
-    query = query.eq('instructor_id', instructorId) 
-  }
-  
-  if (status) {
-    query = query.eq('status', status)
-  }
+  if (instructorId) query = query.eq("instructor_id", instructorId)
+  if (status) query = query.eq("status", status)
 
-  // 3. تنفيذ الاستعلام
   const { data, error } = await query
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
-  }
+  if (error) return NextResponse.json({ error: "Failed to fetch courses" }, { status: 500 })
 
-  // 4. (خطوة اختيارية) تحويل الأسماء عشان الفرونت إند ميزعلش
-  // لأن الداتابيز بترجع snake_case (created_at) والفرونت عايز camelCase (createdAt)
   const courses = data?.map(course => ({
     ...course,
     instructorId: course.instructor_id,
     createdAt: course.created_at,
     introVideoUrl: course.intro_video_url,
     thumbnailUrl: course.thumbnail_url,
-    totalStudents: course.total_students
-    // باقي الحقول لو هي نفس الاسم مش محتاج تعديل
+    totalStudents: course.total_students,
   }))
 
   return NextResponse.json({ courses })
@@ -46,45 +48,43 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json()
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
 
-    // 1. تجهيز البيانات للداتابيز (Mapping)
-    // لازم نحول المفاتيح لـ snake_case زي ما عملنا في SQL
-    const courseData = {
-      title: body.title,
-      description: body.description,
-      price: body.price,
-      instructor_id: body.instructorId, // تحويل مهم
-      thumbnail_url: body.thumbnailUrl,
-      intro_video_url: body.introVideoUrl,
-      level: body.level,
-      category: body.category,
-      status: 'draft', // الحالة الافتراضية
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    // 2. الإدخال في Supabase
-    const { data, error } = await supabase
-      .from('courses')
-      .insert([courseData])
-      .select()
-      .single() // عشان يرجع لنا الكورس اللي اتعمل
+    const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
+    if (profile?.role !== "instructor" && profile?.role !== "admin") {
+      return NextResponse.json({ error: "Forbidden: only instructors may create courses" }, { status: 403 })
+    }
+
+    const body = await request.json()
+    const parsed = CourseSchema.safeParse(body)
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Invalid request", details: parsed.error.flatten() }, { status: 400 })
+    }
+
+    const courseData = {
+      title: parsed.data.title,
+      description: parsed.data.description,
+      price: parsed.data.price,
+      instructor_id: user.id,
+      thumbnail_url: parsed.data.thumbnailUrl,
+      intro_video_url: parsed.data.introVideoUrl,
+      level: parsed.data.level,
+      category: parsed.data.category,
+      status: "draft",
+    }
+
+    const { data, error } = await supabase.from("courses").insert([courseData]).select().single()
 
     if (error) throw error
 
-    // 3. نرجع الكورس الجديد للفرونت (مع تعديل الاسم تاني لو تحب)
-    const newCourse = {
-        ...data,
-        instructorId: data.instructor_id,
-        createdAt: data.created_at
-    }
-
+    const newCourse = { ...data, instructorId: data.instructor_id, createdAt: data.created_at }
     return NextResponse.json({ course: newCourse })
-
-  } catch (error: any) {
-    console.error('Create Course Error:', error)
-    return NextResponse.json(
-      { error: "Failed to create course: " + error.message }, 
-      { status: 500 }
-    )
+  } catch {
+    return NextResponse.json({ error: "Failed to create course" }, { status: 500 })
   }
 }
