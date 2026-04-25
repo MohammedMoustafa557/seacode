@@ -18,7 +18,7 @@ export default async function CommunityPage() {
                 </div>
 
 
-                <CommunityTabs posts={posts} user={user} />
+                <CommunityTabs />
             </div>
         </AppShell>
     )

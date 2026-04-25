@@ -5,23 +5,35 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { Session, User as SupabaseUser } from "@supabase/supabase-js";
 
-// 1. تعريف شكل بيانات المستخدم (ضفنا XP هنا)
+export type UserRole = "admin" | "instructor" | "student" | "parent";
+
+// 1. تعريف شكل بيانات المستخدم
 interface User {
   id: string;
   email: string;
   full_name?: string;
   avatar_url?: string;
-  role?: string;
-  xp?: number; // ✅ الإضافة الجديدة
+  role?: UserRole | string;
+  xp?: number;
+  // Additional fields used in various components
+  name?: string;
+  avatar?: string;
+  streak?: number;
+  level?: string;
+  childName?: string;
+  linkedStudentIds?: string[];
+  user_metadata?: Record<string, unknown>;
 }
 
-// 2. تعريف شكل الكونتكست (ضفنا updateUser هنا)
+// 2. تعريف شكل الكونتكست
 interface AuthContextType {
   user: User | null;
   session: Session | null;
   isLoading: boolean;
   signOut: () => Promise<void>;
-  updateUser: (updates: Partial<User>) => void; // ✅ الإضافة الجديدة
+  /** @deprecated Use signOut instead */
+  logout?: () => Promise<void>;
+  updateUser: (updates: Partial<User>) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -99,7 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-      <AuthContext.Provider value={{ user, session, isLoading, signOut, updateUser }}>
+      <AuthContext.Provider value={{ user, session, isLoading, signOut, logout: signOut, updateUser }}>
         {children}
       </AuthContext.Provider>
   );

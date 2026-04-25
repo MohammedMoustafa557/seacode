@@ -198,7 +198,7 @@ export async function getMatchChallenge(matchId: string) {
 export async function submitMatchResult(matchId: string, winnerId: string) {
     const supabase = await createClient();
 
-    // 1. تحديث الماتش الحالي كأنه خلص
+    // 1. تحديث الماتش الحالي كأنه خلص — optimistic lock: only update if still in_progress
     const { data: currentMatch, error: updateError } = await supabase
         .from("tournament_matches")
         .update({
@@ -207,6 +207,7 @@ export async function submitMatchResult(matchId: string, winnerId: string) {
             end_time: new Date().toISOString(),
         })
         .eq("id", matchId)
+        .eq("status", "in_progress")
         .select()
         .single();
 
@@ -230,7 +231,7 @@ export async function submitMatchResult(matchId: string, winnerId: string) {
         const aiResponse = await generateChallenge("JavaScript logic and arrays");
         const newChallenge = aiResponse.success ? aiResponse.data : currentMatch.challenge_data;
 
-        // تفعيل الماتش التالي فوراً
+        // تفعيل الماتش التالي فوراً — optimistic lock: only start if still pending
         await supabase
             .from("tournament_matches")
             .update({
@@ -238,7 +239,8 @@ export async function submitMatchResult(matchId: string, winnerId: string) {
                 start_time: new Date().toISOString(),
                 challenge_data: newChallenge
             })
-            .eq("id", nextMatch.id);
+            .eq("id", nextMatch.id)
+            .eq("status", "pending");
 
         console.log("Next match started:", nextMatch.id);
     }
@@ -261,11 +263,11 @@ export async function handleMatchTimeout(matchId: string) {
         return { success: true, nextMatchId: null };
     }
 
-    // 1. قفل الماتش الحالي بدون فايز (Time Over)
+    // 1. قفل الماتش الحالي بدون فايز (Time Over) — optimistic lock
     await supabase.from("tournament_matches").update({
         status: "finished",
         end_time: new Date().toISOString()
-    }).eq("id", matchId);
+    }).eq("id", matchId).eq("status", "in_progress");
 
     // 2. البحث عن الماتش التالي
     const { data: nextMatch } = await supabase
@@ -288,7 +290,7 @@ export async function handleMatchTimeout(matchId: string) {
             status: "in_progress",
             start_time: new Date().toISOString(),
             challenge_data: newChallengeData
-        }).eq("id", nextMatch.id);
+        }).eq("id", nextMatch.id).eq("status", "pending");
 
         revalidatePath(`/tournament/arena/${nextMatch.id}`);
         revalidatePath(`/tournament/arena/${matchId}`);

@@ -46,10 +46,20 @@ export async function submitMultiQuestionQuiz(
     }
 
     if (isPassed) {
-      await supabase.rpc("increment_xp", {
+      const xpResult = await supabase.rpc("increment_xp", {
         user_id_param: user.id,
         xp_to_add: 10,
-      }).catch(e => console.log("XP increment failed (ignoring)", e));
+      });
+      if (xpResult.error) {
+        // Retry once before giving up
+        const xpRetry = await supabase.rpc("increment_xp", {
+          user_id_param: user.id,
+          xp_to_add: 10,
+        });
+        if (xpRetry.error) {
+          console.error("XP increment failed after retry:", xpRetry.error);
+        }
+      }
     }
 
     revalidatePath(`/classroom/${courseId}`);

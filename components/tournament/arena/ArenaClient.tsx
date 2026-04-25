@@ -266,8 +266,8 @@ export function ArenaClient({
                 toast.dismiss(loadingToast); // نقفل رسالة الانتظار بعد ما السيرفر يخلص
 
                 if (!winRes.success) {
-                    if(winRes.error.includes("already finished")) toast.info("Match already ended, but great job!");
-                    else toast.error(winRes.error || "Failed to save points.");
+                    if(winRes.error?.includes("already finished")) toast.info("Match already ended, but great job!");
+                    else toast.error(winRes.error ?? "Failed to save points.");
                 } else {
                     toast.success("🏆 25 XP Added! Next match is ready...");
                     // المراقـب الـذكي اللي فوق هيتكفل بالنقل دلوقتي!

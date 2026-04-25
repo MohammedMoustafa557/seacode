@@ -3,9 +3,11 @@
 
 import crypto from "crypto";
 
-/* دالة لإنشاء توقيع (Signature) لرفع الفيديوهات مباشرة لـ Bunny Stream
-  عشان الطالب يرفع من المتصفح علطول من غير ما يضغط السيرفر بتاعنا
-*/
+/**
+ * Creates a direct-upload signature for Bunny Stream.
+ * The client uses the returned credentials to upload video directly to Bunny,
+ * bypassing our server for the heavy upload traffic.
+ */
 export async function createStreamUploadSignature() {
     const libraryId = process.env.NEXT_PUBLIC_BUNNY_LIBRARY_ID;
     const apiKey = process.env.NEXT_PUBLIC_BUNNY_API_KEY_STREAM_ACCESS;
@@ -14,7 +16,6 @@ export async function createStreamUploadSignature() {
         throw new Error("Bunny Stream configs missing");
     }
 
-    // 1. Create a video placeholder via API first
     const url = `https://video.bunnycdn.com/library/${libraryId}/videos`;
     const options = {
         method: 'POST',
@@ -32,8 +33,7 @@ export async function createStreamUploadSignature() {
 
         if (!data.guid) throw new Error("Failed to create video placeholder");
 
-        // 2. Generate SHA256 Signature for Authorization
-        const expirationTime = Math.floor(Date.now() / 1000) + 3600; // valid for 1 hour
+        const expirationTime = Math.floor(Date.now() / 1000) + 3600;
         const signatureData = `${libraryId}${apiKey}${expirationTime}${data.guid}`;
         const signature = crypto.createHash('sha256').update(signatureData).digest('hex');
 
@@ -50,14 +50,44 @@ export async function createStreamUploadSignature() {
     }
 }
 
-/*
-  دالة لرفع الصور (لو حابب نستخدمها كـ Server Action مباشر)
-  الصور أخف، فممكن نرفعها من خلال السيرفر عادي أو Presigned برضه.
-  للتبسيط دلوقتي، هنعمل Upload URL للصور.
-*/
-export async function getStorageUploadUrl(filename: string) {
-    // Logic for Storage Zone upload (Simpler than Stream)
-    // For now, we will handle image upload via Client-Side using a secure endpoint logic later.
-    // This is a placeholder for the structure.
-    return { success: true };
+/**
+ * Generates a signed upload token for Bunny CDN Storage Zone uploads.
+ * The token is an HMAC-SHA256 over "{path}:{expiresAt}" so our upload
+ * proxy can verify it server-side without exposing the API key to clients.
+ *
+ * Flow:
+ *  1. Client calls this server action → receives { uploadToken, uploadPath, expiresAt, cdnUrl }
+ *  2. Client POSTs the file + token to /api/storage-upload
+ *  3. /api/storage-upload verifies the token and proxies the PUT to Bunny
+ */
+export async function getStorageUploadUrl(filename: string): Promise<{
+    uploadToken: string;
+    uploadPath: string;
+    expiresAt: number;
+    cdnUrl: string;
+}> {
+    const storageZoneName = process.env.BUNNY_STORAGE_ZONE_NAME;
+    const accessKey = process.env.BUNNY_STORAGE_ACCESS_KEY;
+    const cdnBase = process.env.NEXT_PUBLIC_BUNNY_CDN_URL;
+
+    if (!storageZoneName || !accessKey || !cdnBase) {
+        throw new Error("Bunny Storage environment variables are not configured");
+    }
+
+    const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const uniquePath = `uploads/${Date.now()}-${crypto.randomUUID()}-${safeName}`;
+    const expiresAt = Date.now() + 30 * 60 * 1000; // 30-minute window
+
+    const payload = `${uniquePath}:${expiresAt}`;
+    const uploadToken = crypto
+        .createHmac("sha256", accessKey)
+        .update(payload)
+        .digest("hex");
+
+    return {
+        uploadToken,
+        uploadPath: uniquePath,
+        expiresAt,
+        cdnUrl: `${cdnBase}/${uniquePath}`,
+    };
 }

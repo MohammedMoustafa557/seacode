@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   BookOpen,
+  CheckCircle,
   Hourglass,
   Loader2,
   UploadCloud,

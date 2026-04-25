@@ -78,7 +78,6 @@ export function ScheduleLiveSessionForm({
       );
       toast({
         title: "Error",
-        description: "Could not schedule the live session. Please try again.",
         description:
           error.message || "Could not schedule the live session. Please try again.",
         variant: "destructive",

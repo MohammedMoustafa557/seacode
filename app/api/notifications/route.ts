@@ -1,25 +1,24 @@
 import { NextResponse } from "next/server"
-import { supabase } from "@/lib/supabase"
+import { createClient } from "@/utils/supabase/server"
 
-export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url)
-  const userId = searchParams.get("userId")
+export async function GET() {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
 
-  if (!userId) {
-    return NextResponse.json({ notifications: [] })
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
   const { data, error } = await supabase
     .from("notifications")
     .select("*")
-    .eq("user_id", userId)
+    .eq("user_id", user.id)
     .order("created_at", { ascending: false })
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: "Failed to fetch notifications" }, { status: 500 })
   }
 
-  // Mapping
   const notifications = data.map(n => ({
     id: n.id,
     userId: n.user_id,
@@ -27,7 +26,7 @@ export async function GET(request: Request) {
     message: n.message,
     type: n.type,
     read: n.is_read,
-    createdAt: n.created_at
+    createdAt: n.created_at,
   }))
 
   return NextResponse.json({ notifications })

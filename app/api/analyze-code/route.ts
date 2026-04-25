@@ -1,50 +1,65 @@
 import { NextResponse } from "next/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { createClient } from "@/utils/supabase/server";
+import { checkRateLimit, AI_LIMIT } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
     try {
-        const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
-        if (!apiKey) {
-            return NextResponse.json({ error: "API Key is missing" }, { status: 500 });
-        }
-
-        const { messages } = await req.json();
         const supabase = await createClient();
-
-        // 1. جلب بيانات المستخدم
         const { data: { user } } = await supabase.auth.getUser();
 
         if (!user) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
-        // جلب تفاصيل البروفايل
+        const rl = checkRateLimit(`ai:${user.id}`, AI_LIMIT.max, AI_LIMIT.windowMs);
+        if (!rl.allowed) {
+            return NextResponse.json(
+                { action: "chat", reply: "Too many requests. Please wait a moment before sending another message." },
+                { status: 429 }
+            );
+        }
+
+        const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+        if (!apiKey) {
+            return NextResponse.json({ error: "Server configuration error." }, { status: 500 });
+        }
+
+        const body = await req.json().catch(() => null);
+        if (!body || !Array.isArray(body.messages)) {
+            return NextResponse.json({ error: "Invalid request payload." }, { status: 400 });
+        }
+
+        const { messages } = body;
+
         const { data: profile } = await supabase
             .from("profiles")
-            .select("*")
+            .select("full_name, role")
             .eq("id", user.id)
             .single();
 
-        // 2. جلب الكورسات والاشتراكات (للسياق)
         const { data: enrollments } = await supabase
             .from("enrollments")
-            .select("*, courses(title, level)")
+            .select("courses(title, level)")
             .eq("user_id", user.id);
 
-        const enrolledCourses = enrollments?.map((e: any) => e.courses.title).join(", ") || "None";
+        // Supabase returns joined rows; handle both single-object and array variants
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const enrolledCourses = enrollments?.map((e: any) => {
+            const c = e.courses;
+            if (!c) return null;
+            return Array.isArray(c) ? c[0]?.title : c.title;
+        }).filter(Boolean).join(", ") || "None";
         const userName = profile?.full_name || user.email?.split('@')[0] || "Student";
 
-        // 3. System Prompt (هندسة التلقين لـ Gemini)
-        // نطلب منه الرد بـ JSON حصراً
         const systemPrompt = `
         You are "SeaCode AI", an intelligent coding tutor and workspace assistant.
-        
+
         --- 👤 STUDENT CONTEXT ---
         Name: ${userName}
         Role: ${profile?.role || "Student"}
         Enrolled In: ${enrolledCourses}
-        
+
         --- 🤖 CONTROL INSTRUCTIONS ---
         You have control over the user's UI. You MUST reply in a strict JSON format.
         Based on the user's request, choose one of the following actions:
@@ -66,52 +81,40 @@ export async function POST(req: Request) {
         - RETURN ONLY RAW JSON.
         `;
 
-        // 4. إعداد Gemini
         const genAI = new GoogleGenerativeAI(apiKey);
 
-        // نستخدم gemini-1.5-flash لأنه يدعم JSON Mode وسريع جداً
-        // يمكنك تغييرها لـ gemini-1.5-pro لذكاء أعلى
         const model = genAI.getGenerativeModel({
             model: "gemini-1.5-flash",
             systemInstruction: systemPrompt,
             generationConfig: {
-                responseMimeType: "application/json", // 🔥 هذا السطر يضمن الرد بـ JSON
+                responseMimeType: "application/json",
             }
         });
 
-        // 5. تحويل الرسائل لتنسيق Gemini
-        // Gemini يستخدم "user" و "model" بدلاً من "assistant"
-        const chatHistory = messages.slice(0, -1).map((msg: any) => ({
+        const chatHistory = messages.slice(0, -1).map((msg: { role: string; content: string }) => ({
             role: msg.role === "user" ? "user" : "model",
             parts: [{ text: msg.content }],
         }));
 
         const lastMessage = messages[messages.length - 1].content;
 
-        // 6. إرسال الطلب
         const chat = model.startChat({ history: chatHistory });
         const result = await chat.sendMessage(lastMessage);
 
-        // استخراج النص (الذي هو JSON الآن)
         const responseText = result.response.text();
 
-        // محاولة تحويل النص لـ Object للتأكد
-        let jsonResponse;
+        let jsonResponse: Record<string, unknown>;
         try {
             jsonResponse = JSON.parse(responseText);
-        } catch (e) {
-            console.error("Failed to parse Gemini JSON:", responseText);
-            // Fallback في حالة الخطأ
+        } catch {
             jsonResponse = { action: "chat", reply: responseText };
         }
 
-        // 7. إرسال الرد للـ Frontend
         return NextResponse.json(jsonResponse);
 
-    } catch (error: any) {
-        console.error("Gemini API Error:", error);
+    } catch {
         return NextResponse.json(
-            { action: "chat", reply: "Sorry, I encountered an error connecting to my brain." },
+            { action: "chat", reply: "Sorry, an error occurred. Please try again." },
             { status: 500 }
         );
     }

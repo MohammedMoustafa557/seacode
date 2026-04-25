@@ -1,7 +1,14 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { createClient } from "@/utils/supabase/server";
+import { checkRateLimit, AI_LIMIT } from "@/lib/rate-limit";
 
-const RUNNER_URL = "https://seacode-runner.onrender.com/execute";
+const RUNNER_URL = process.env.PISTON_API_URL || "https://seacode-runner.onrender.com/execute";
+
+const RunSchema = z.object({
+    language: z.string().min(1).max(50),
+    code: z.string().max(50_000),
+});
 
 export async function POST(req: Request) {
     try {
@@ -12,7 +19,23 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
-        const { language, code } = await req.json();
+        const rl = checkRateLimit(`run:${user.id}`, AI_LIMIT.max, AI_LIMIT.windowMs);
+        if (!rl.allowed) {
+            return NextResponse.json(
+                { output: "Too many requests. Please wait before running more code." },
+                { status: 429 }
+            );
+        }
+
+        const body = await req.json().catch(() => null);
+        if (!body) return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+
+        const parsed = RunSchema.safeParse(body);
+        if (!parsed.success) {
+            return NextResponse.json({ error: "Invalid request", details: parsed.error.flatten() }, { status: 400 });
+        }
+
+        const { language, code } = parsed.data;
 
         if (language === "html" || language === "css") {
             return NextResponse.json({ output: "HTML/CSS runs in the browser preview." });
@@ -35,8 +58,7 @@ export async function POST(req: Request) {
             return NextResponse.json({ output: msg }, { status: 500 });
         }
         return NextResponse.json({ output: msg || "Execution completed (no output)." });
-    } catch (error: unknown) {
-        console.error("[api/run] Exception:", error instanceof Error ? error.message : error);
+    } catch {
         return NextResponse.json(
             { output: "An error occurred while executing your code. Please try again." },
             { status: 500 }
